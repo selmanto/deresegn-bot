@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Deresegn Games — Admin Database</title>
+    <title>Deresegn Games — Admin Control Center</title>
     <style>
         :root {
             --bg: #0b1120;
@@ -20,7 +20,7 @@
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, sans-serif; }
-        body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 40px; }
+        body { background: var(--bg); color: var(--text); min-height: 100vh; padding-bottom: 45px; }
 
         /* Login Screen */
         #login-screen {
@@ -43,7 +43,7 @@
         .topbar h1 { font-size: 16px; color: var(--gold); display: flex; align-items: center; gap: 8px; }
         .live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); display: inline-block; box-shadow: 0 0 8px var(--accent); }
 
-        .container { max-width: 1100px; margin: 0 auto; padding: 14px; }
+        .container { max-width: 1120px; margin: 0 auto; padding: 14px; }
 
         /* Stats Cards */
         .stats-grid {
@@ -58,10 +58,10 @@
         .stat-sub { font-size: 10px; color: var(--accent); margin-top: 3px; }
 
         /* Tabs */
-        .tabs { display: flex; gap: 8px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; }
+        .tabs { display: flex; gap: 7px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 4px; }
         .tab-btn {
             background: var(--card); border: 1px solid var(--border); color: var(--muted);
-            padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 700;
+            padding: 9px 13px; border-radius: 10px; font-size: 12px; font-weight: 700;
             cursor: pointer; white-space: nowrap;
         }
         .tab-btn.active { background: var(--accent); color: #fff; border-color: #34d399; }
@@ -73,12 +73,24 @@
         .panel { display: none; }
         .panel.active { display: block; }
 
-        /* Search & Filters */
-        .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-        .input {
+        /* Common Inputs & Buttons */
+        .input, select.input {
             background: var(--card-dark); border: 1px solid var(--border); color: #fff;
             padding: 10px 12px; border-radius: 10px; font-size: 13px; width: 100%;
         }
+        .btn {
+            border: none; border-radius: 8px; padding: 9px 12px; font-size: 12px;
+            font-weight: 700; cursor: pointer; color: #fff; background: var(--border);
+        }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+        .btn-green { background: var(--accent); }
+        .btn-gold { background: var(--gold); color: #000; }
+        .btn-red { background: var(--danger); }
+        .btn-blue { background: #0284c7; }
+        .btn-sm { padding: 6px 9px; font-size: 11px; flex: 1; }
+
+        /* Search & Filters */
+        .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
         .filter-row { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
         .filter-pill {
             background: var(--card); border: 1px solid var(--border); color: var(--muted);
@@ -86,7 +98,7 @@
         }
         .filter-pill.active { background: var(--gold); color: #000; border-color: #fde047; }
 
-        /* User Cards / Table */
+        /* User Cards */
         .users-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 10px; }
         .user-card {
             background: var(--card); border: 1px solid var(--border); border-radius: 14px;
@@ -102,17 +114,7 @@
         .tag.online { border-color: var(--accent); color: #6ee7b7; background: rgba(16, 185, 129, 0.15); }
         .tag.banned { border-color: var(--danger); color: #fca5a5; background: rgba(239, 68, 68, 0.2); }
         .tag.playing { border-color: var(--gold); color: #fde047; background: rgba(245, 158, 11, 0.18); }
-
         .u-actions { display: flex; gap: 6px; margin-top: 2px; }
-        .btn {
-            border: none; border-radius: 8px; padding: 8px 11px; font-size: 12px;
-            font-weight: 700; cursor: pointer; color: #fff; background: var(--border);
-        }
-        .btn-green { background: var(--accent); }
-        .btn-gold { background: var(--gold); color: #000; }
-        .btn-red { background: var(--danger); }
-        .btn-blue { background: #0284c7; }
-        .btn-sm { padding: 6px 9px; font-size: 11px; flex: 1; }
 
         /* Activity Feed */
         .feed-box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; }
@@ -127,6 +129,41 @@
         .req-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
         .req-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
         .req-img { width: 100%; max-height: 220px; object-fit: contain; border-radius: 8px; margin: 8px 0; background: #000; cursor: pointer; }
+
+        /* Settings / Win Rate Grid */
+        .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+        .setting-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+        }
+        .setting-card h3 { font-size: 14px; color: var(--gold); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+        .field-group { margin-bottom: 12px; }
+        .field-label { display: flex; justify-content: space-between; font-size: 12px; color: #e2e8f0; margin-bottom: 5px; }
+        .field-help { font-size: 10px; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+        input[type="range"] { width: 100%; accent-color: var(--gold); cursor: pointer; }
+
+        .race-pick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+        .race-pick-btn {
+            background: var(--card-dark); border: 1px solid var(--border); color: #fff;
+            padding: 8px 6px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+        }
+        .race-pick-btn.picked { background: var(--gold); color: #000; border-color: #fde047; }
+
+        /* Broadcast Box */
+        .broadcast-card {
+            background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+            padding: 16px; max-width: 680px;
+        }
+        .template-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+        .img-preview {
+            max-width: 100%; max-height: 220px; border-radius: 10px; margin-top: 8px;
+            display: none; border: 1px solid var(--border);
+        }
+        .bc-result {
+            margin-top: 12px; padding: 11px; border-radius: 10px; font-size: 13px;
+            font-weight: 700; display: none;
+        }
+        .bc-result.ok { display: block; background: rgba(16, 185, 129, 0.2); border: 1px solid var(--accent); color: #6ee7b7; }
+        .bc-result.err { display: block; background: rgba(239, 68, 68, 0.2); border: 1px solid var(--danger); color: #fca5a5; }
 
         /* Modal */
         .modal-backdrop {
@@ -157,7 +194,7 @@
     <!-- LOGIN OVERLAY -->
     <div id="login-screen">
         <div class="login-box">
-            <h2>🔐 Admin Database</h2>
+            <h2>🔐 Admin Control Center</h2>
             <p>Deresegn Games — የባለቤቱ ብቻ መቆጣጠሪያ ገጽ</p>
             <input type="password" id="admin-pass-input" class="input" placeholder="የአድሚን ፓስወርድ ያስገቡ" style="margin-bottom:10px;" onkeydown="if(event.key==='Enter') doLogin()">
             <button class="btn btn-green" style="width:100%; padding:11px;" onclick="doLogin()">🔓 ግባ (Login)</button>
@@ -167,7 +204,7 @@
 
     <!-- TOP BAR -->
     <div class="topbar">
-        <h1><span class="live-dot"></span> Deresegn Admin DB</h1>
+        <h1><span class="live-dot"></span> Deresegn Admin</h1>
         <div style="display:flex; gap:6px;">
             <button class="btn btn-blue" style="padding:6px 10px; font-size:11px;" onclick="loadDashboard()">🔄 አድስ</button>
             <button class="btn btn-red" style="padding:6px 10px; font-size:11px;" onclick="logout()">ውጣ</button>
@@ -201,9 +238,11 @@
 
         <!-- TABS -->
         <div class="tabs">
-            <button class="tab-btn active" onclick="switchPanel('users', this)">👥 ተጫዋቾች (Database)</button>
-            <button class="tab-btn" onclick="switchPanel('live', this)">⚡ ቀጥታ ጨዋታ (Live)</button>
+            <button class="tab-btn active" onclick="switchPanel('users', this)">👥 ተጫዋቾች</button>
+            <button class="tab-btn" onclick="switchPanel('live', this)">⚡ ቀጥታ ጨዋታ</button>
             <button class="tab-btn" onclick="switchPanel('finance', this)">💳 Deposit / Withdraw <span class="badge-count" id="pending-badge" style="display:none;">0</span></button>
+            <button class="tab-btn" onclick="switchPanel('winrate', this)">🎛️ የጨዋታ ዕድል (Win Rate)</button>
+            <button class="tab-btn" onclick="switchPanel('broadcast', this)">📢 Broadcast መላኪያ</button>
         </div>
 
         <!-- PANEL 1: USERS DATABASE -->
@@ -227,7 +266,7 @@
             <div class="feed-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
                     <strong style="font-size:13px; color:var(--gold);">⚡ አሁን የሚደረጉ ጨዋታዎች (በየ5 ሰከንዱ ይታደሳል)</strong>
-                    <span id="live-status" style="font-size:11px; color:var(--accent);">● Live</span>
+                    <span style="font-size:11px; color:var(--accent);">● Live</span>
                 </div>
                 <div id="live-feed-list"></div>
             </div>
@@ -240,6 +279,159 @@
 
             <h3 style="font-size:14px; color:var(--gold); margin-bottom:8px;">📤 በመጠባበቅ ላይ ያሉ Withdrawals</h3>
             <div class="req-grid" id="pending-with-list"></div>
+        </div>
+
+        <!-- PANEL 4: GAME WIN RATE & CONTROLS -->
+        <div id="panel-winrate" class="panel">
+            <div class="settings-grid">
+                <!-- Chicken Road Control -->
+                <div class="setting-card">
+                    <h3>🐔 Chicken Road መቆጣጠሪያ</h3>
+                    <div class="field-group">
+                        <div class="field-label">
+                            <span>የካዝና ጥበቃ (የመኪና መምታት ጭማሪ)</span>
+                            <strong id="lbl-chicken-pen" style="color:var(--gold);">7%</strong>
+                        </div>
+                        <input type="range" id="set-chicken-pen" min="0" max="25" step="1" value="7" oninput="document.getElementById('lbl-chicken-pen').innerText = this.value + '%'">
+                        <div class="field-help">0% = መደበኛ (6% ትርፍ) | 7–10% = ሚዛናዊ (15% ትርፍ) | 15–25% = ጠንካራ (ካዝና ጠባቂ)</div>
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label"><span>ከፍተኛው የ1 ዙር ሽልማት (Max Payout)</span></div>
+                        <input type="number" id="set-chicken-max" class="input" value="600">
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label">
+                            <span>🎬 Admin Demo Mode (ለቲክቶክ ቀረጻ)</span>
+                            <strong id="lbl-chicken-demo" style="color:var(--accent);">ጠፍቷል (0)</strong>
+                        </div>
+                        <input type="range" id="set-chicken-demo" min="0" max="10" step="1" value="0" oninput="document.getElementById('lbl-chicken-demo').innerText = this.value == 0 ? 'ጠፍቷል (0)' : 'እስከ መስመር #' + this.value">
+                        <div class="field-help">ለአንተ አድሚን አካውንት ብቻ እስከመረጥከው መስመር መኪና አይመታውም።</div>
+                    </div>
+                </div>
+
+                <!-- Lada Crash Control -->
+                <div class="setting-card">
+                    <h3>🚕 Lada Crash መቆጣጠሪያ</h3>
+                    <div class="field-group">
+                        <div class="field-label">
+                            <span>የማሸነፍ መጠን (RTP %)</span>
+                            <strong id="lbl-crash-rtp" style="color:var(--gold);">94%</strong>
+                        </div>
+                        <input type="range" id="set-crash-rtp" min="70" max="96" step="1" value="94" oninput="document.getElementById('lbl-crash-rtp').innerText = this.value + '%'">
+                        <div class="field-help">ቁጥሩ ዝቅ ባለ ቁጥር (ለምሳሌ 80–85%) ላዳው ቶሎ ቶሎ ይቆማል — ካዝናህ የበለጠ ያተርፋል።</div>
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label"><span>ከፍተኛው ኦድ (Max Multiplier)</span></div>
+                        <input type="number" id="set-crash-mult" class="input" value="15">
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label"><span>ከፍተኛው የ1 ዙር ሽልማት (Max Payout)</span></div>
+                        <input type="number" id="set-crash-max" class="input" value="600">
+                    </div>
+                </div>
+
+                <!-- Mines Control -->
+                <div class="setting-card">
+                    <h3>💣 Mines (ቦምብ) መቆጣጠሪያ</h3>
+                    <div class="field-group">
+                        <div class="field-label">
+                            <span>የኦድ መጠን (RTP %)</span>
+                            <strong id="lbl-mines-rtp" style="color:var(--gold);">94%</strong>
+                        </div>
+                        <input type="range" id="set-mines-rtp" min="70" max="96" step="1" value="94" oninput="document.getElementById('lbl-mines-rtp').innerText = this.value + '%'">
+                        <div class="field-help">በእያንዳንዱ አልማዝ የሚሰጠውን ኦድ ከፍ ወይም ዝቅ ያደርጋል።</div>
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label">
+                            <span>ተጨማሪ የቦምብ መጠመድ ዕድል (Trap %)</span>
+                            <strong id="lbl-mines-trap" style="color:#f87171;">0%</strong>
+                        </div>
+                        <input type="range" id="set-mines-trap" min="0" max="35" step="1" value="0" oninput="document.getElementById('lbl-mines-trap').innerText = this.value + '%'">
+                        <div class="field-help">0% = ሙሉ በሙሉ መደበኛ | 10–20% = ተጫዋቾች ብዙ ሳጥን ሲከፍቱ ቶሎ ቦምብ እንዲነኩ ያደርጋል።</div>
+                    </div>
+                    <div class="field-group">
+                        <div class="field-label"><span>ከፍተኛው የ1 ዙር ሽልማት (Max Payout)</span></div>
+                        <input type="number" id="set-mines-max" class="input" value="600">
+                    </div>
+                </div>
+
+                <!-- Horse & Dog Racing Forced Winner -->
+                <div class="setting-card">
+                    <h3>🐎 ፈረስ & 🐕 ውሻ (ቀጣይ አሸናፊ ምረጥ)</h3>
+                    <div class="field-group">
+                        <div class="field-label">
+                            <span id="race-horse-info">🐎 ፈረስ — ዙር #...</span>
+                            <button class="btn btn-sm" style="flex:0; padding:3px 7px;" onclick="forceRaceWinner('horse', 0)">Auto</button>
+                        </div>
+                        <div class="race-pick-grid" id="race-horse-btns"></div>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                        <div class="field-label">
+                            <span id="race-dog-info">🐕 ውሻ — ዙር #...</span>
+                            <button class="btn btn-sm" style="flex:0; padding:3px 7px;" onclick="forceRaceWinner('dog', 0)">Auto</button>
+                        </div>
+                        <div class="race-pick-grid" id="race-dog-btns"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div style="margin-top:14px; display:flex; gap:10px; flex-wrap:wrap;">
+                <button class="btn btn-green" style="padding:13px 22px; font-size:14px; flex:1;" id="save-settings-btn" onclick="saveWinSettings()">💾 ሁሉንም ማስተካከያዎች አስቀምጥ (Save Settings)</button>
+            </div>
+        </div>
+
+        <!-- PANEL 5: BROADCAST SENDER -->
+        <div id="panel-broadcast" class="panel">
+            <div class="broadcast-card">
+                <h3 style="font-size:15px; color:var(--gold); margin-bottom:6px;">📢 ቀጥታ Broadcast መላኪያ</h3>
+                <p style="font-size:12px; color:var(--muted); margin-bottom:14px;">ለመረጥካቸው ተጫዋቾች በ1 ንክኪ ጽሑፍ ወይም ፖስተር ከነ <b>Play Now</b> ቁልፍ ላክ።</p>
+
+                <div class="field-group">
+                    <div class="field-label"><span>1. የሚላክላቸው ተጫዋቾች (Target Audience)</span></div>
+                    <select id="bc-target" class="input" onchange="toggleRemindOpt()">
+                        <option value="all">👥 ሁሉም ተጫዋቾች (All Users)</option>
+                        <option value="verified">📱 ስልክ ያረጋገጡ ብቻ (Verified)</option>
+                        <option value="low_balance">💸 0 – 5 ብር የቀራቸው ብቻ (Deposit ለማነሳሳት)</option>
+                        <option value="unverified">⏳ ስልክ ያላረጋገጡ ብቻ (10 ብር ቦነስ ማስታወሻ)</option>
+                    </select>
+                </div>
+
+                <div id="bc-remind-opt" style="display:none; margin-bottom:12px; font-size:12px; color:#fde047;">
+                    <label style="cursor:pointer; display:flex; align-items:center; gap:7px;">
+                        <input type="checkbox" id="bc-phone-btn" checked>
+                        📱 የ«ስልክ ቁጥር አጋራ» ቁልፍ (Share Phone Button) አብሮ ይላክ (ጽሑፍ ብቻ ሲሆን)
+                    </label>
+                </div>
+
+                <div class="field-group">
+                    <div class="field-label"><span>⚡ ፈጣን ዝግጁ ጽሑፎች (Templates)</span></div>
+                    <div class="template-row">
+                        <button class="btn btn-sm" style="flex:0;" onclick="applyTemplate('deposit')">🔥 Deposit ቦነስ</button>
+                        <button class="btn btn-sm" style="flex:0;" onclick="applyTemplate('remind')">🎁 10 ብር ማስታወሻ</button>
+                        <button class="btn btn-sm" style="flex:0;" onclick="applyTemplate('chicken')">🐔 Chicken Road</button>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <div class="field-label"><span>2. መልዕክት / Caption</span></div>
+                    <textarea id="bc-text" class="input" rows="5" placeholder="ለተጫዋቾች የሚላከውን መልዕክት እዚህ ይጻፉ..."></textarea>
+                </div>
+
+                <div class="field-group">
+                    <div class="field-label">
+                        <span>3. ፎቶ / ፖስተር (አማራጭ)</span>
+                        <button class="btn" style="padding:3px 8px; font-size:10px;" onclick="clearBroadcastImg()">✕ ፎቶ አጥፋ</button>
+                    </div>
+                    <input type="file" id="bc-image" class="input" accept="image/*" onchange="previewBroadcastImg(this)">
+                    <img id="bc-preview" class="img-preview">
+                </div>
+
+                <button class="btn btn-gold" id="bc-send-btn" style="width:100%; padding:13px; font-size:14px;" onclick="sendBroadcast()">
+                    🚀 አሁኑኑ Broadcast ላክ
+                </button>
+
+                <div id="bc-result" class="bc-result"></div>
+            </div>
         </div>
     </div>
 
@@ -289,6 +481,8 @@
         let dashData = null;
         let currentFilter = 'all';
         let selectedUserId = null;
+        let settingsLoaded = false;
+        let broadcastImageBase64 = null;
 
         function esc(str) {
             return String(str || '').replace(/[&<>"']/g, m => ({
@@ -334,6 +528,7 @@
                 document.getElementById('login-screen').style.display = 'none';
                 errEl.innerText = '';
                 dashData = data;
+                settingsLoaded = false;
                 renderAll();
             } catch (e) {
                 errEl.innerText = '❌ የተሳሳተ ፓስወርድ ነው!';
@@ -343,6 +538,7 @@
         function logout() {
             localStorage.removeItem('deresegn_admin_key');
             adminKey = '';
+            settingsLoaded = false;
             document.getElementById('login-screen').style.display = 'flex';
         }
 
@@ -393,8 +589,178 @@
             renderUsers();
             renderLiveFeed();
             renderFinance();
+            renderRaceControls();
+            if (!settingsLoaded && dashData.settings) {
+                populateSettingsInputs(dashData.settings, dashData.adminChickenSafeSteps || 0);
+                settingsLoaded = true;
+            }
         }
 
+        function populateSettingsInputs(s, demoSteps) {
+            const cPen = Math.round((s.chickenPenalty || 0) * 100);
+            document.getElementById('set-chicken-pen').value = cPen;
+            document.getElementById('lbl-chicken-pen').innerText = cPen + '%';
+            document.getElementById('set-chicken-max').value = s.chickenMaxPayout || 600;
+
+            document.getElementById('set-chicken-demo').value = demoSteps;
+            document.getElementById('lbl-chicken-demo').innerText = demoSteps == 0 ? 'ጠፍቷል (0)' : `እስከ መስመር #${demoSteps}`;
+
+            const crRtp = Math.round((s.crashRtp || 0.94) * 100);
+            document.getElementById('set-crash-rtp').value = crRtp;
+            document.getElementById('lbl-crash-rtp').innerText = crRtp + '%';
+            document.getElementById('set-crash-mult').value = s.crashMaxMult || 15;
+            document.getElementById('set-crash-max').value = s.crashMaxPayout || 600;
+
+            const mRtp = Math.round((s.minesRtp || 0.94) * 100);
+            document.getElementById('set-mines-rtp').value = mRtp;
+            document.getElementById('lbl-mines-rtp').innerText = mRtp + '%';
+            document.getElementById('set-mines-trap').value = s.minesTrapChance || 0;
+            document.getElementById('lbl-mines-trap').innerText = (s.minesTrapChance || 0) + '%';
+            document.getElementById('set-mines-max').value = s.minesMaxPayout || 600;
+        }
+
+        function renderRaceControls() {
+            if (!dashData?.racesStatus) return;
+            ['horse', 'dog'].forEach(type => {
+                const r = dashData.racesStatus[type];
+                const emoji = type === 'horse' ? '🐎 ፈረስ' : '🐕 ውሻ';
+                document.getElementById(`race-${type}-info`).innerText =
+                    `${emoji} (ዙር #${r.round} • ${r.status === 'betting' ? r.timeLeft + 's' : r.status})${r.forcedWinner ? ' ➔ #' + r.forcedWinner : ''}`;
+                document.getElementById(`race-${type}-btns`).innerHTML = r.runners.map(run => `
+                    <button class="race-pick-btn ${r.forcedWinner === run.id ? 'picked' : ''}" onclick="forceRaceWinner('${type}', ${run.id})">
+                        #${run.id} ${esc(run.name)} (x${run.odd})
+                    </button>
+                `).join('');
+            });
+        }
+
+        async function saveWinSettings() {
+            const btn = document.getElementById('save-settings-btn');
+            btn.disabled = true;
+            btn.innerText = '⏳ በማስቀመጥ ላይ...';
+            try {
+                const payload = {
+                    chickenPenalty: Number(document.getElementById('set-chicken-pen').value) / 100,
+                    chickenMaxPayout: Number(document.getElementById('set-chicken-max').value),
+                    adminChickenSafeSteps: Number(document.getElementById('set-chicken-demo').value),
+                    crashRtp: Number(document.getElementById('set-crash-rtp').value) / 100,
+                    crashMaxMult: Number(document.getElementById('set-crash-mult').value),
+                    crashMaxPayout: Number(document.getElementById('set-crash-max').value),
+                    minesRtp: Number(document.getElementById('set-mines-rtp').value) / 100,
+                    minesTrapChance: Number(document.getElementById('set-mines-trap').value),
+                    minesMaxPayout: Number(document.getElementById('set-mines-max').value)
+                };
+                const res = await apiCall('/api/admin/settings', 'POST', payload);
+                if (res.success) {
+                    populateSettingsInputs(res.settings, res.adminChickenSafeSteps);
+                    alert('✅ ሁሉም የጨዋታ ዕድል ማስተካከያዎች ተቀምጠው ወዲያውኑ ስራ ጀምረዋል!');
+                }
+            } catch (e) {
+                alert('❌ ማስቀመጥ አልተቻለም!');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '💾 ሁሉንም ማስተካከያዎች አስቀምጥ (Save Settings)';
+            }
+        }
+
+        async function forceRaceWinner(raceType, winnerId) {
+            await apiCall('/api/admin/race/force-winner', 'POST', { raceType, winnerId });
+            await loadDashboard();
+        }
+
+        // ==================== BROADCAST FUNCTIONS ====================
+        function toggleRemindOpt() {
+            const val = document.getElementById('bc-target').value;
+            document.getElementById('bc-remind-opt').style.display = val === 'unverified' ? 'block' : 'none';
+        }
+
+        function applyTemplate(type) {
+            const box = document.getElementById('bc-text');
+            if (type === 'deposit') {
+                box.value = `🔥 የዛሬ ልዩ Deposit ቦነስ!\n\nዛሬ ከ30 ብር ጀምሮ Deposit ለሚያደርጉ ተጫዋቾች +10 ብር ተጨማሪ ነጻ ቦነስ እንሰጣለን! 🎁\n\n🐔 Chicken Road • 🚕 Lada Crash • 💣 Mines\n👇 አሁኑኑ Play Now ነክተው ይጫወቱ!`;
+            } else if (type === 'remind') {
+                document.getElementById('bc-target').value = 'unverified';
+                toggleRemindOpt();
+                box.value = `🎁 የ 10 ብር ነጻ መጫወቻ ቦነስዎ እየጠበቀዎት ነው!\n\nስልክ ቁጥርዎን አረጋግጠው ወዲያውኑ 10 ብር ነጻ ቦነስ ለመውሰድና 6ቱን ፈጣን ጨዋታዎች ለመጫወት ከታች ያለውን ቁልፍ ይጫኑ 👇`;
+            } else if (type === 'chicken') {
+                box.value = `🐔 Chicken Road እና 🚕 Lada Crash አሁኑኑ ተከፍተዋል! 🔥\n\nበ10 ብር ብቻ ጀምረው ያለ መቆራረጥ በፍጥነት ይጫወቱ — ፈጣን ቴሌብር Deposit እና Withdraw!\n👥 በእያንዳንዱ ጓደኛ 20 ብር ኮሚሽን\n\n👇 ከታች Play Now ነክተው ይሞክሩት!`;
+            }
+        }
+
+        function previewBroadcastImg(input) {
+            const preview = document.getElementById('bc-preview');
+            if (!input.files || !input.files[0]) {
+                clearBroadcastImg();
+                return;
+            }
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxW = 900;
+                    const scale = img.width > maxW ? maxW / img.width : 1;
+                    canvas.width = img.width * scale;
+                    canvas.height = img.height * scale;
+                    canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                    broadcastImageBase64 = canvas.toDataURL('image/jpeg', 0.82);
+                    preview.src = broadcastImageBase64;
+                    preview.style.display = 'block';
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(input.files[0]);
+        }
+
+        function clearBroadcastImg() {
+            broadcastImageBase64 = null;
+            document.getElementById('bc-image').value = '';
+            const preview = document.getElementById('bc-preview');
+            preview.src = '';
+            preview.style.display = 'none';
+        }
+
+        async function sendBroadcast() {
+            const target = document.getElementById('bc-target').value;
+            const text = document.getElementById('bc-text').value.trim();
+            const includePhoneBtn = document.getElementById('bc-phone-btn').checked;
+            const resBox = document.getElementById('bc-result');
+            const btn = document.getElementById('bc-send-btn');
+
+            if (!text && !broadcastImageBase64) {
+                return alert('እባክዎ የሚላክ ጽሑፍ ወይም ፎቶ ይምረጡ!');
+            }
+            if (!confirm('Broadcast አሁኑኑ ለተመረጡት ተጫዋቾች ይላክ?')) return;
+
+            btn.disabled = true;
+            btn.innerText = '⏳ በመላክ ላይ... (እባክዎ ይጠብቁ)';
+            resBox.className = 'bc-result';
+            resBox.innerText = '';
+
+            try {
+                const res = await apiCall('/api/admin/broadcast', 'POST', {
+                    target,
+                    text,
+                    imageBase64: broadcastImageBase64,
+                    includePhoneBtn
+                });
+                if (res.error) {
+                    resBox.className = 'bc-result err';
+                    resBox.innerText = `❌ ${res.error}`;
+                } else {
+                    resBox.className = 'bc-result ok';
+                    resBox.innerText = `📢 Broadcast ተጠናቋል! ጠቅላላ: ${res.total} | ✅ የተላከላቸው: ${res.sent} | ❌ ያልደረሳቸው: ${res.failed}`;
+                }
+            } catch (e) {
+                resBox.className = 'bc-result err';
+                resBox.innerText = '❌ የመላክ ችግር አጋጥሟል፤ እባክዎ ደግመው ይሞክሩ።';
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '🚀 አሁኑኑ Broadcast ላክ';
+            }
+        }
+
+        // ==================== USERS, LIVE & FINANCE ====================
         function renderUsers() {
             if (!dashData) return;
             const q = document.getElementById('search-input').value.trim().toLowerCase();
@@ -414,7 +780,6 @@
                 );
             }
 
-            // Sort: Online first, then most recently active, then newest
             list.sort((a, b) => (b.isOnline - a.isOnline) || ((b.lastActive || 0) - (a.lastActive || 0)));
 
             document.getElementById('users-count-label').innerText = `የሚታዩ ተጫዋቾች: ${list.length}`;
@@ -596,7 +961,6 @@
             await loadDashboard();
         }
 
-        // Auto-login if saved + auto-refresh every 5 seconds
         if (adminKey) loadDashboard();
         setInterval(() => { if (adminKey) loadDashboard(); }, 5000);
     </script>
