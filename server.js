@@ -9,21 +9,30 @@ const BOT_TOKEN = '9287818773:AAFMcBPcMlqRMjDx4YOv6OtabZBFi8TDTIs';
 const PUBLIC_URL = 'https://deresegn-bot-sips.onrender.com';
 const DEFAULT_SUPPORT_URL = 'https://t.me/Deresengsupport';
 const MONGO_URI = 'mongodb+srv://selmantoon_db_user:nb7Kam5fxPcwWWS8@cluster0.jdz7hsp.mongodb.net/deresegnbot?retryWrites=true&w=majority';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Deresegn@2026'; // ፓስወርድህን እዚህ መቀየር ትችላለህ
 
 const MIN_RACE_BET = 10;
 const MAX_RACE_BET = 50;
 
 const MIN_MINES_BET = 10;
 const MAX_MINES_BET = 50;
-const MAX_MINES_PAYOUT = 600;
 
 const MIN_CRASH_BET = 10;
 const MAX_CRASH_BET = 50;
-const MAX_CRASH_PAYOUT = 600;
 
 const MIN_CHICKEN_BET = 10;
 const MAX_CHICKEN_BET = 50;
-const MAX_CHICKEN_PAYOUT = 600; // በአንድ የ Chicken Road ዙር የሚከፈል ከፍተኛ ሽልማት
+
+const DEFAULT_SETTINGS = {
+  chickenPenalty: 0.07,     // ከመደበኛው የማለፍ ዕድል የሚቀነስ (0 = መደበኛ, 0.07 = መካከለኛ, 0.15 = ጠንካራ)
+  chickenMaxPayout: 600,
+  crashRtp: 0.94,           // 0.94 = 94% RTP (6% edge), 0.85 = 15% edge
+  crashMaxMult: 15,
+  crashMaxPayout: 600,
+  minesRtp: 0.94,           // 0.94 = 94% RTP
+  minesTrapChance: 0,       // 0% - 35% ተጨማሪ የቦምብ መጠመድ ዕድል
+  minesMaxPayout: 600
+};
 
 const app = express();
 app.use(cors());
@@ -54,11 +63,20 @@ let db = {
     totalWins: 0,
     daily: {}
   },
+  settings: { ...DEFAULT_SETTINGS },
   adminChatId: null,
   channelId: null,
   channelUrl: null,
   supportUrl: DEFAULT_SUPPORT_URL
 };
+
+let adminChickenSafeSteps = 0;
+let liveActivity = [];
+
+function getSettings() {
+  if (!db.settings) db.settings = { ...DEFAULT_SETTINGS };
+  return { ...DEFAULT_SETTINGS, ...db.settings };
+}
 
 function getTodayKey() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Addis_Ababa' });
@@ -93,6 +111,7 @@ if (MONGO_URI && MONGO_URI.startsWith('mongodb')) {
       const saved = await AppData.findOne({ key: 'main_db' });
       if (saved && saved.data) {
         db = { ...db, ...saved.data };
+        db.settings = { ...DEFAULT_SETTINGS, ...(db.settings || {}) };
         getTodayStats();
         console.log('📦 የተጫዋቾች ሂሳብ እና ዳታ ከ MongoDB ተጭኗል!');
         resolveChannelUrl();
@@ -359,27 +378,30 @@ let activeMinesGames = {};
 
 function calcMinesMultiplier(minesCount, revealedCount) {
   if (revealedCount <= 0) return 1.0;
+  const s = getSettings();
   let prob = 1.0;
   for (let i = 0; i < revealedCount; i++) {
     prob *= (25 - minesCount - i) / (25 - i);
   }
-  const raw = 0.94 / prob;
+  const raw = s.minesRtp / prob;
   return Math.max(1.01, Math.floor(raw * 100) / 100);
 }
 
 function calcMinesPayout(amount, minesCount, revealedCount) {
   if (revealedCount <= 0) return 0;
+  const s = getSettings();
   const mult = calcMinesMultiplier(minesCount, revealedCount);
-  return Math.min(MAX_MINES_PAYOUT, Math.round(amount * mult));
+  return Math.min(s.minesMaxPayout, Math.round(amount * mult));
 }
 
 function serializeMinesForUser(game, revealBombs = false, hitTile = null) {
   if (!game) return null;
+  const s = getSettings();
   const revCount = game.revealed.length;
   const mult = calcMinesMultiplier(game.minesCount, revCount);
   const nextMult = revCount < (25 - game.minesCount) ? calcMinesMultiplier(game.minesCount, revCount + 1) : mult;
   const payout = calcMinesPayout(game.amount, game.minesCount, revCount);
-  const nextPayout = Math.min(MAX_MINES_PAYOUT, Math.round(game.amount * nextMult));
+  const nextPayout = Math.min(s.minesMaxPayout, Math.round(game.amount * nextMult));
   return {
     status: game.status,
     amount: game.amount,
@@ -398,15 +420,17 @@ function serializeMinesForUser(game, revealBombs = false, hitTile = null) {
 const CRASH_GROWTH_RATE = 0.085;
 
 function generateCrashPoint() {
+  const s = getSettings();
   const r = Math.random();
-  const raw = 0.94 / (1 - r);
+  const raw = s.crashRtp / (1 - r);
   if (raw < 1.01) return 1.00;
-  return Math.min(15.00, Math.floor(raw * 100) / 100);
+  return Math.min(s.crashMaxMult, Math.floor(raw * 100) / 100);
 }
 
 function calcCrashMultiplier(elapsedMs) {
+  const s = getSettings();
   const sec = Math.max(0, elapsedMs) / 1000;
-  return Math.min(15.00, Math.floor(Math.pow(Math.E, CRASH_GROWTH_RATE * sec) * 100) / 100);
+  return Math.min(s.crashMaxMult, Math.floor(Math.pow(Math.E, CRASH_GROWTH_RATE * sec) * 100) / 100);
 }
 
 let crashGame = {
@@ -462,6 +486,7 @@ setInterval(() => {
 }, 100);
 
 function serializeCrashForUser(userId) {
+  const s = getSettings();
   const elapsedMs = Date.now() - crashGame.phaseStartTime;
   const timeLeftMs = Math.max(0, crashGame.phaseDuration - elapsedMs);
   let currentMult = 1.00;
@@ -481,7 +506,7 @@ function serializeCrashForUser(userId) {
     history: crashGame.history,
     minBet: MIN_CRASH_BET,
     maxBet: MAX_CRASH_BET,
-    maxPayout: MAX_CRASH_PAYOUT
+    maxPayout: s.crashMaxPayout
   };
 }
 
@@ -492,23 +517,25 @@ const CHICKEN_MODES = {
   hard: { label: 'ከባድ', survival: 0.50, steps: 10 }
 };
 
-let activeChickenGames = {}; // { [userId]: { amount, mode, step, status, crashLane } }
-let adminChickenSafeSteps = 0; // ለአድሚን ቪዲዮ ቀረጻ ብቻ
+let activeChickenGames = {};
+
 function calcChickenMultiplier(modeKey, step) {
   if (step <= 0) return 1.00;
   const cfg = CHICKEN_MODES[modeKey] || CHICKEN_MODES.easy;
-  const raw = 0.94 / Math.pow(cfg.survival, step); // 94% RTP (6% House Edge)
+  const raw = 0.94 / Math.pow(cfg.survival, step);
   return Math.max(1.01, Math.floor(raw * 100) / 100);
 }
 
 function calcChickenPayout(amount, modeKey, step) {
   if (step <= 0) return 0;
+  const s = getSettings();
   const mult = calcChickenMultiplier(modeKey, step);
-  return Math.min(MAX_CHICKEN_PAYOUT, Math.round(amount * mult));
+  return Math.min(s.chickenMaxPayout, Math.round(amount * mult));
 }
 
 function serializeChickenForUser(game) {
   if (!game) return null;
+  const s = getSettings();
   const cfg = CHICKEN_MODES[game.mode] || CHICKEN_MODES.easy;
   const mult = calcChickenMultiplier(game.mode, game.step);
   const nextStep = Math.min(cfg.steps, game.step + 1);
@@ -527,7 +554,7 @@ function serializeChickenForUser(game) {
     nextMultiplier: nextMult,
     payout,
     nextPayout,
-    maxPayout: MAX_CHICKEN_PAYOUT
+    maxPayout: s.chickenMaxPayout
   };
 }
 
@@ -607,12 +634,9 @@ async function sendMessageToUser(chatId, text, extra = {}) {
 }
 
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-
 let botUsername = '';
-// ==================== ADMIN DASHBOARD SECURITY & LIVE TRACKING ====================
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Deresegn@2026'; // ፓስወርድህን እዚህ ቀይር
-let liveActivity = []; // የመጨረሻዎቹ 60 ቀጥታ እንቅስቃሴዎች
 
+// ==================== ADMIN DASHBOARD SECURITY & LIVE TRACKING ====================
 function pushLiveActivity(uid, game, detail) {
   const u = db.users[uid];
   const nowStr = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Addis_Ababa' });
@@ -628,7 +652,6 @@ function pushLiveActivity(uid, game, detail) {
   if (liveActivity.length > 60) liveActivity.pop();
 }
 
-// የአድሚን API ፓስወርድ ጠባቂ
 app.use('/api/admin', (req, res, next) => {
   const key = req.headers['x-admin-key'] || req.query.key;
   if (key !== ADMIN_PASSWORD) {
@@ -637,7 +660,6 @@ app.use('/api/admin', (req, res, next) => {
   next();
 });
 
-// የተጫዋቾች ብሎክ መቆጣጠሪያ እና ቀጥታ ጨዋታ መከታተያ
 app.use((req, res, next) => {
   const p = req.path;
   const uid = String(req.body?.userId || req.query?.userId || '');
@@ -698,19 +720,20 @@ app.use((req, res, next) => {
   }
   next();
 });
+
 app.get('/api/state', (req, res) => {
   const userId = String(req.query.userId || "1001");
   if (!db.users[userId]) {
-    db.users[userId] = { 
+    db.users[userId] = {
       name: "ተጫዋች",
-      balance: 0, 
+      balance: 0,
       phone: null,
       bonusClaimed: false,
-      referralsCount: 0, 
-      referralEarned: 0, 
+      referralsCount: 0,
+      referralEarned: 0,
       referredBy: null,
       hasDeposited: false,
-      transactions: [{ type: "ℹ️ የ10 ብር ነጻ ቦነስ ለማግኘት በቦቱ ላይ ስልክዎን ያጋሩ", amount: 0, status: "Info", time: "አሁን" }] 
+      transactions: [{ type: "ℹ️ የ10 ብር ነጻ ቦነስ ለማግኘት በቦቱ ላይ ስልክዎን ያጋሩ", amount: 0, status: "Info", time: "አሁን" }]
     };
     if (userId !== "1001") {
       const { d } = getTodayStats();
@@ -786,10 +809,11 @@ app.post('/api/chicken/step', (req, res) => {
     return res.status(400).json({ error: "ንቁ የ Chicken Road ጨዋታ የለም! መጀመሪያ ጨዋታ ጀምር ይጫኑ።" });
   }
 
+  const s = getSettings();
   const cfg = CHICKEN_MODES[game.mode];
   const targetStep = game.step + 1;
-const isAdminDemo = db.adminChatId && uid === String(db.adminChatId) && adminChickenSafeSteps > 0 && targetStep <= adminChickenSafeSteps;
-  const realSurvival = Math.max(0.25, cfg.survival - 0.07);
+  const isAdminDemo = db.adminChatId && uid === String(db.adminChatId) && adminChickenSafeSteps > 0 && targetStep <= adminChickenSafeSteps;
+  const realSurvival = Math.max(0.20, cfg.survival - s.chickenPenalty);
   const survived = isAdminDemo ? true : (Math.random() < realSurvival);
 
   if (!survived) {
@@ -803,7 +827,7 @@ const isAdminDemo = db.adminChatId && uid === String(db.adminChatId) && adminChi
   game.step = targetStep;
   const payout = calcChickenPayout(game.amount, game.mode, game.step);
 
-  if (game.step >= cfg.steps || payout >= MAX_CHICKEN_PAYOUT) {
+  if (game.step >= cfg.steps || payout >= s.chickenMaxPayout) {
     game.status = 'won';
     const mult = calcChickenMultiplier(game.mode, game.step);
     user.balance += payout;
@@ -934,8 +958,9 @@ app.post('/api/crash/cashout', (req, res) => {
     return res.status(400).json({ error: "ለጥቂት አመለጠዎት — ላዳው ቆሟል!" });
   }
 
+  const s = getSettings();
   const mult = Math.min(crashGame.crashPoint, Math.max(1.01, calcCrashMultiplier(elapsedMs)));
-  const payout = Math.min(MAX_CRASH_PAYOUT, Math.round(bet.amount * mult));
+  const payout = Math.min(s.crashMaxPayout, Math.round(bet.amount * mult));
 
   bet.cashedOut = true;
   bet.cashoutMult = mult;
@@ -1108,7 +1133,19 @@ app.post('/api/mines/reveal', (req, res) => {
     return res.json({ success: true, balance: user.balance, game: serializeMinesForUser(game, false) });
   }
 
-  if (game.mines.includes(idx)) {
+  const s = getSettings();
+  let isHitBomb = game.mines.includes(idx);
+
+  // አድሚን ተጨማሪ የቦምብ መጠመድ ዕድል (minesTrapChance) ካበራ
+  if (!isHitBomb && s.minesTrapChance > 0 && Math.random() < (s.minesTrapChance / 100)) {
+    const swapIdx = game.mines.findIndex(m => !game.revealed.includes(m));
+    if (swapIdx !== -1) {
+      game.mines[swapIdx] = idx;
+      isHitBomb = true;
+    }
+  }
+
+  if (isHitBomb) {
     game.status = 'lost';
     const finished = serializeMinesForUser(game, true, idx);
     delete activeMinesGames[uid];
@@ -1119,7 +1156,7 @@ app.post('/api/mines/reveal', (req, res) => {
   const payout = calcMinesPayout(game.amount, game.minesCount, game.revealed.length);
   const allSafeFound = game.revealed.length >= (25 - game.minesCount);
 
-  if (allSafeFound || payout >= MAX_MINES_PAYOUT) {
+  if (allSafeFound || payout >= s.minesMaxPayout) {
     game.status = 'won';
     user.balance += payout;
     const mult = calcMinesMultiplier(game.minesCount, game.revealed.length);
@@ -1352,6 +1389,230 @@ app.post('/api/admin/withdraw-action', (req, res) => {
   res.json({ success: true });
 });
 
+// ==================== FULL ADMIN CONTROL APIs ====================
+app.get('/api/admin/dashboard', (req, res) => {
+  const { today, d } = getTodayStats();
+  const now = Date.now();
+  const usersList = Object.entries(db.users)
+    .filter(([id]) => id !== "1001")
+    .map(([id, u]) => ({
+      id,
+      name: u.name || 'ተጫዋች',
+      username: u.username || '',
+      phone: u.phone || '',
+      balance: Number(u.balance) || 0,
+      banned: !!u.banned,
+      lastGame: u.lastGame || 'ገና አልተጫወተም',
+      lastActive: u.lastActive || 0,
+      isOnline: (now - (u.lastActive || 0)) < 20000,
+      activeNow: activeChickenGames[id]
+        ? '🐔 Chicken Road (በመጫወት ላይ)'
+        : (activeMinesGames[id] ? '💣 Mines (በመጫወት ላይ)' : null),
+      referralsCount: u.referralsCount || 0,
+      referralEarned: u.referralEarned || 0,
+      referredBy: u.referredBy || null,
+      hasDeposited: !!u.hasDeposited,
+      transactions: (u.transactions || []).slice(0, 40)
+    }));
+
+  const totalUserBalances = usersList.reduce((sum, u) => sum + u.balance, 0);
+  const onlineCount = usersList.filter(u => u.isOnline).length;
+  const verifiedCount = usersList.filter(u => u.phone).length;
+  const bannedCount = usersList.filter(u => u.banned).length;
+
+  res.json({
+    today,
+    todayStats: d,
+    stats: db.stats,
+    settings: getSettings(),
+    adminChickenSafeSteps,
+    racesStatus: {
+      horse: { round: races.horse.round, status: races.horse.status, timeLeft: races.horse.timeLeft, forcedWinner: races.horse.forcedWinner, runners: races.horse.runners },
+      dog: { round: races.dog.round, status: races.dog.status, timeLeft: races.dog.timeLeft, forcedWinner: races.dog.forcedWinner, runners: races.dog.runners }
+    },
+    summary: {
+      totalUsers: usersList.length,
+      onlineCount,
+      verifiedCount,
+      bannedCount,
+      totalUserBalances
+    },
+    users: usersList,
+    liveActivity,
+    pendingDeposits: db.pendingDeposits,
+    pendingWithdrawals: db.pendingWithdrawals
+  });
+});
+
+app.post('/api/admin/settings', (req, res) => {
+  const b = req.body || {};
+  const curr = getSettings();
+
+  if (b.chickenPenalty !== undefined) curr.chickenPenalty = Math.max(0, Math.min(0.30, Number(b.chickenPenalty) || 0));
+  if (b.chickenMaxPayout !== undefined) curr.chickenMaxPayout = Math.max(50, Math.min(5000, Math.floor(Number(b.chickenMaxPayout) || 600)));
+
+  if (b.crashRtp !== undefined) curr.crashRtp = Math.max(0.65, Math.min(0.98, Number(b.crashRtp) || 0.94));
+  if (b.crashMaxMult !== undefined) curr.crashMaxMult = Math.max(2, Math.min(50, Number(b.crashMaxMult) || 15));
+  if (b.crashMaxPayout !== undefined) curr.crashMaxPayout = Math.max(50, Math.min(5000, Math.floor(Number(b.crashMaxPayout) || 600)));
+
+  if (b.minesRtp !== undefined) curr.minesRtp = Math.max(0.65, Math.min(0.98, Number(b.minesRtp) || 0.94));
+  if (b.minesTrapChance !== undefined) curr.minesTrapChance = Math.max(0, Math.min(40, Math.floor(Number(b.minesTrapChance) || 0)));
+  if (b.minesMaxPayout !== undefined) curr.minesMaxPayout = Math.max(50, Math.min(5000, Math.floor(Number(b.minesMaxPayout) || 600)));
+
+  if (b.adminChickenSafeSteps !== undefined) {
+    adminChickenSafeSteps = Math.max(0, Math.min(10, Math.floor(Number(b.adminChickenSafeSteps) || 0)));
+  }
+
+  db.settings = curr;
+  saveDB();
+  res.json({ success: true, settings: db.settings, adminChickenSafeSteps });
+});
+
+app.post('/api/admin/race/force-winner', (req, res) => {
+  const { raceType, winnerId } = req.body;
+  const race = races[raceType];
+  if (!race) return res.status(400).json({ error: 'ትክክለኛ ውድድር ይምረጡ!' });
+  const num = Number(winnerId);
+  if (num === 0) {
+    race.forcedWinner = null;
+    return res.json({ success: true, forcedWinner: null });
+  }
+  if (num < 1 || num > 6) return res.status(400).json({ error: 'ቁጥሩ ከ1 እስከ 6 መሆን አለበት!' });
+  race.forcedWinner = num;
+  res.json({ success: true, forcedWinner: num });
+});
+
+app.post('/api/admin/broadcast', async (req, res) => {
+  const { target = 'all', text = '', imageBase64 = null, includePhoneBtn = false } = req.body;
+  const cleanText = String(text || '').trim();
+
+  if (!cleanText && !imageBase64) {
+    return res.status(400).json({ error: 'እባክዎ የሚላክ ጽሑፍ ወይም ፎቶ ያስገቡ!' });
+  }
+
+  let targets = Object.entries(db.users).filter(([id]) => id !== "1001");
+  if (target === 'verified') targets = targets.filter(([, u]) => !!u.phone);
+  else if (target === 'unverified') targets = targets.filter(([, u]) => !u.phone);
+  else if (target === 'low_balance') targets = targets.filter(([, u]) => !!u.phone && (Number(u.balance) || 0) <= 5);
+
+  const userIds = targets.map(([id]) => id);
+  if (userIds.length === 0) {
+    return res.json({ success: true, total: 0, sent: 0, failed: 0 });
+  }
+
+  const replyMarkup = (target === 'unverified' && includePhoneBtn && !imageBase64)
+    ? {
+        keyboard: [[{ text: "📱 Share Your Phone Number / ስልክ ቁጥር አጋራ", request_contact: true }]],
+        resize_keyboard: true,
+        one_time_keyboard: true
+      }
+    : {
+        inline_keyboard: [[{ text: "🎮 Play Now / ይጫወቱ", web_app: { url: PUBLIC_URL } }]]
+      };
+
+  let imgBuffer = null;
+  let cachedFileId = null;
+  if (imageBase64 && imageBase64.startsWith('data:image')) {
+    imgBuffer = Buffer.from(imageBase64.split(',')[1], 'base64');
+  }
+
+  let sent = 0;
+  let failed = 0;
+
+  for (const uid of userIds) {
+    try {
+      if (imgBuffer) {
+        let r;
+        if (cachedFileId) {
+          r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: uid,
+              photo: cachedFileId,
+              caption: cleanText.slice(0, 1000),
+              reply_markup: replyMarkup
+            })
+          });
+        } else {
+          const form = new FormData();
+          form.append('chat_id', uid);
+          form.append('photo', new Blob([imgBuffer], { type: 'image/jpeg' }), 'promo.jpg');
+          if (cleanText) form.append('caption', cleanText.slice(0, 1000));
+          form.append('reply_markup', JSON.stringify(replyMarkup));
+          r = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendPhoto`, { method: 'POST', body: form });
+        }
+        const d = await r.json();
+        if (d.ok) {
+          sent++;
+          if (!cachedFileId && d.result?.photo?.length) {
+            cachedFileId = d.result.photo[d.result.photo.length - 1].file_id;
+          }
+        } else {
+          failed++;
+        }
+      } else {
+        const ok = await sendMessageToUser(uid, cleanText, { reply_markup: replyMarkup });
+        if (ok) sent++; else failed++;
+      }
+    } catch (e) {
+      failed++;
+    }
+    await delay(80);
+  }
+
+  res.json({ success: true, total: userIds.length, sent, failed });
+});
+
+app.post('/api/admin/user/ban', (req, res) => {
+  const { userId, banned } = req.body;
+  const uid = String(userId);
+  if (!db.users[uid]) return res.status(404).json({ error: 'ተጫዋች አልተገኘም!' });
+  db.users[uid].banned = !!banned;
+  saveDB();
+  res.json({ success: true, banned: db.users[uid].banned });
+});
+
+app.post('/api/admin/user/balance', (req, res) => {
+  const { userId, mode, amount, note } = req.body;
+  const uid = String(userId);
+  const num = Math.floor(Number(amount));
+  if (!db.users[uid]) return res.status(404).json({ error: 'ተጫዋች አልተገኘም!' });
+  if (isNaN(num) || num < 0) return res.status(400).json({ error: 'ትክክለኛ ቁጥር ያስገቡ!' });
+
+  const u = db.users[uid];
+  let diff = 0;
+  if (mode === 'add') {
+    u.balance += num;
+    diff = num;
+  } else if (mode === 'sub') {
+    diff = -Math.min(u.balance, num);
+    u.balance = Math.max(0, u.balance - num);
+  } else if (mode === 'set') {
+    diff = num - u.balance;
+    u.balance = num;
+  }
+
+  u.transactions.unshift({
+    type: `🛠️ የአድሚን ማስተካከያ${note ? ` (${note})` : ''}`,
+    amount: diff,
+    status: 'Admin',
+    time: 'አሁን'
+  });
+  saveDB();
+  res.json({ success: true, balance: u.balance });
+});
+
+app.post('/api/admin/user/message', async (req, res) => {
+  const { userId, text } = req.body;
+  const uid = String(userId);
+  if (!db.users[uid] || !text || !text.trim()) {
+    return res.status(400).json({ error: 'መልዕክቱን ይጻፉ!' });
+  }
+  const ok = await sendMessageToUser(uid, `📩 ከ Deresegn Games አድሚን:\n\n${text.trim()}`);
+  res.json({ success: ok, error: ok ? null : 'ተጫዋቹ ቦቱን ስለዘጋው መላክ አልተቻለም።' });
+});
+
 async function postWinnersToChannel() {
   if (!BOT_TOKEN || !db.channelId || db.winnersHistory.length === 0) return;
 
@@ -1359,7 +1620,7 @@ async function postWinnersToChannel() {
     `🏅 ዙር #${w.round} (${w.room} መደብ)\n   🥇 1ኛ: ${w.first}\n   🥈 2ኛ: ${w.second}\n   🥉 3ኛ: ${w.third}`
   ).join('\n\n');
 
-  const postText = 
+  const postText =
     `🎉 የደረሰኝ ጌም — የሰዓቱ አሸናፊዎች! 🎉\n\n` +
     `በአዲሱ 🐔 Chicken Road፣ 🚕 Lada Crash፣ 💣 Mines፣ የፈረስ/ውሻ ውድድር እና ፈጣን እጣ አሸናፊ የሆኑ እድለኞች ሽልማታቸው ወዲያውኑ ወደ ዋሌታቸው ገብቷል! 💸\n\n` +
     `${recentWinners}\n\n` +
@@ -1376,9 +1637,7 @@ async function postWinnersToChannel() {
         chat_id: db.channelId,
         text: postText,
         reply_markup: {
-          inline_keyboard: [
-            [{ text: "🎮 አሁኑኑ ይጫወቱ / Play Now", url: playUrl }]
-          ]
+          inline_keyboard: [[{ text: "🎮 አሁኑኑ ይጫወቱ / Play Now", url: playUrl }]]
         }
       })
     });
@@ -1440,9 +1699,7 @@ if (BOT_TOKEN && BOT_TOKEN !== 'YOUR_TELEGRAM_BOT_TOKEN') {
                 `👇 የእርስዎ መጋበዣ ሊንክ፦\n${refLink}`,
                 {
                   reply_markup: {
-                    inline_keyboard: [
-                      [{ text: "📤 ለጓደኞችዎ ይላኩ (Share Link)", url: shareUrl }]
-                    ]
+                    inline_keyboard: [[{ text: "📤 ለጓደኞችዎ ይላኩ (Share Link)", url: shareUrl }]]
                   }
                 }
               );
@@ -1620,7 +1877,8 @@ if (BOT_TOKEN && BOT_TOKEN !== 'YOUR_TELEGRAM_BOT_TOKEN') {
             }
             continue;
           }
-if (msg.text.startsWith('/setref')) {
+
+          if (msg.text.startsWith('/setref')) {
             if (!db.adminChatId || chatId !== String(db.adminChatId)) continue;
             const parts = msg.text.trim().split(/\s+/);
             const count = Number(parts[1]);
@@ -1654,6 +1912,7 @@ if (msg.text.startsWith('/setref')) {
             }
             continue;
           }
+
           if (msg.text.startsWith('/chickendemo')) {
             if (!db.adminChatId || chatId !== String(db.adminChatId)) continue;
             const steps = Number(msg.text.trim().split(/\s+/)[1]);
@@ -1670,6 +1929,7 @@ if (msg.text.startsWith('/setref')) {
             }
             continue;
           }
+
           if (msg.text.startsWith('/postnow')) {
             if (db.adminChatId && chatId !== String(db.adminChatId)) continue;
             await postWinnersToChannel();
@@ -1880,103 +2140,7 @@ if (msg.text.startsWith('/setref')) {
     } catch (err) {}
   }, 1500);
 }
-// ==================== FULL ADMIN CONTROL APIs ====================
-app.get('/api/admin/dashboard', (req, res) => {
-  const { today, d } = getTodayStats();
-  const now = Date.now();
-  const usersList = Object.entries(db.users)
-    .filter(([id]) => id !== "1001")
-    .map(([id, u]) => ({
-      id,
-      name: u.name || 'ተጫዋች',
-      username: u.username || '',
-      phone: u.phone || '',
-      balance: Number(u.balance) || 0,
-      banned: !!u.banned,
-      lastGame: u.lastGame || 'ገና አልተጫወተም',
-      lastActive: u.lastActive || 0,
-      isOnline: (now - (u.lastActive || 0)) < 20000,
-      activeNow: activeChickenGames[id]
-        ? '🐔 Chicken Road (በመጫወት ላይ)'
-        : (activeMinesGames[id] ? '💣 Mines (በመጫወት ላይ)' : null),
-      referralsCount: u.referralsCount || 0,
-      referralEarned: u.referralEarned || 0,
-      referredBy: u.referredBy || null,
-      hasDeposited: !!u.hasDeposited,
-      transactions: (u.transactions || []).slice(0, 40)
-    }));
 
-  const totalUserBalances = usersList.reduce((sum, u) => sum + u.balance, 0);
-  const onlineCount = usersList.filter(u => u.isOnline).length;
-  const verifiedCount = usersList.filter(u => u.phone).length;
-  const bannedCount = usersList.filter(u => u.banned).length;
-
-  res.json({
-    today,
-    todayStats: d,
-    stats: db.stats,
-    summary: {
-      totalUsers: usersList.length,
-      onlineCount,
-      verifiedCount,
-      bannedCount,
-      totalUserBalances
-    },
-    users: usersList,
-    liveActivity,
-    pendingDeposits: db.pendingDeposits,
-    pendingWithdrawals: db.pendingWithdrawals
-  });
-});
-
-app.post('/api/admin/user/ban', (req, res) => {
-  const { userId, banned } = req.body;
-  const uid = String(userId);
-  if (!db.users[uid]) return res.status(404).json({ error: 'ተጫዋች አልተገኘም!' });
-  db.users[uid].banned = !!banned;
-  saveDB();
-  res.json({ success: true, banned: db.users[uid].banned });
-});
-
-app.post('/api/admin/user/balance', (req, res) => {
-  const { userId, mode, amount, note } = req.body;
-  const uid = String(userId);
-  const num = Math.floor(Number(amount));
-  if (!db.users[uid]) return res.status(404).json({ error: 'ተጫዋች አልተገኘም!' });
-  if (isNaN(num) || num < 0) return res.status(400).json({ error: 'ትክክለኛ ቁጥር ያስገቡ!' });
-
-  const u = db.users[uid];
-  let diff = 0;
-  if (mode === 'add') {
-    u.balance += num;
-    diff = num;
-  } else if (mode === 'sub') {
-    diff = -Math.min(u.balance, num);
-    u.balance = Math.max(0, u.balance - num);
-  } else if (mode === 'set') {
-    diff = num - u.balance;
-    u.balance = num;
-  }
-
-  u.transactions.unshift({
-    type: `🛠️ የአድሚን ማስተካከያ${note ? ` (${note})` : ''}`,
-    amount: diff,
-    status: 'Admin',
-    time: 'አሁን'
-  });
-  saveDB();
-  res.json({ success: true, balance: u.balance });
-});
-
-app.post('/api/admin/user/message', async (req, res) => {
-  const { userId, text } = req.body;
-  const uid = String(userId);
-  if (!db.users[uid] || !text || !text.trim()) {
-    return res.status(400).json({ error: 'መልዕክቱን ይጻፉ!' });
-  }
-  const ok = await sendMessageToUser(uid, `📩 ከ Deresegn Games አድሚን:\n\n${text.trim()}`);
-  res.json({ success: ok, error: ok ? null : 'ተጫዋቹ ቦቱን ስለዘጋው መላክ አልተቻለም።' });
-});
 const PORT = process.env.PORT || 8080;
 const server = http.createServer(app);
 server.listen(PORT, '0.0.0.0', () => {
