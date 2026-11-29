@@ -609,7 +609,95 @@ async function sendMessageToUser(chatId, text, extra = {}) {
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 let botUsername = '';
+// ==================== ADMIN DASHBOARD SECURITY & LIVE TRACKING ====================
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Deresegn@2026'; // ፓስወርድህን እዚህ ቀይር
+let liveActivity = []; // የመጨረሻዎቹ 60 ቀጥታ እንቅስቃሴዎች
 
+function pushLiveActivity(uid, game, detail) {
+  const u = db.users[uid];
+  const nowStr = new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Addis_Ababa' });
+  liveActivity.unshift({
+    time: nowStr,
+    ts: Date.now(),
+    userId: uid,
+    name: u?.name || 'ተጫዋች',
+    phone: u?.phone || '',
+    game,
+    detail
+  });
+  if (liveActivity.length > 60) liveActivity.pop();
+}
+
+// የአድሚን API ፓስወርድ ጠባቂ
+app.use('/api/admin', (req, res, next) => {
+  const key = req.headers['x-admin-key'] || req.query.key;
+  if (key !== ADMIN_PASSWORD) {
+    return res.status(401).json({ error: 'የተሳሳተ የአድሚን ፓስወርድ!' });
+  }
+  next();
+});
+
+// የተጫዋቾች ብሎክ መቆጣጠሪያ እና ቀጥታ ጨዋታ መከታተያ
+app.use((req, res, next) => {
+  const p = req.path;
+  const uid = String(req.body?.userId || req.query?.userId || '');
+  if (!uid || !db.users[uid]) return next();
+
+  const u = db.users[uid];
+  u.lastActive = Date.now();
+
+  if (p === '/api/state' || p === '/api/crash/state') return next();
+
+  const protectedRoutes = ['/api/chicken', '/api/crash', '/api/mines', '/api/race', '/api/buy', '/api/deposit', '/api/withdraw'];
+  const isTracked = protectedRoutes.some(r => p.startsWith(r));
+
+  if (isTracked) {
+    if (u.banned) {
+      return res.status(403).json({ error: '🚫 አካውንትዎ በአድሚን ታግዷል (Blocked)! እባክዎ Support ያናግሩ።' });
+    }
+
+    const amt = req.body?.amount ? `${req.body.amount} ብር` : '';
+    if (p === '/api/chicken/start') {
+      u.lastGame = '🐔 Chicken Road';
+      pushLiveActivity(uid, '🐔 Chicken Road', `ጨዋታ ጀመረ (${amt} • ${req.body?.mode || 'easy'})`);
+    } else if (p === '/api/chicken/step') {
+      u.lastGame = '🐔 Chicken Road';
+      pushLiveActivity(uid, '🐔 Chicken Road', `መስመር ዘለለ`);
+    } else if (p === '/api/chicken/cashout') {
+      u.lastGame = '🐔 Chicken Road';
+      pushLiveActivity(uid, '🐔 Chicken Road', `Cash Out አደረገ`);
+    } else if (p === '/api/crash/bet') {
+      u.lastGame = '🚕 Lada Crash';
+      pushLiveActivity(uid, '🚕 Lada Crash', `መደበ (${amt})`);
+    } else if (p === '/api/crash/cashout') {
+      u.lastGame = '🚕 Lada Crash';
+      pushLiveActivity(uid, '🚕 Lada Crash', `Cash Out አደረገ`);
+    } else if (p === '/api/mines/start') {
+      u.lastGame = '💣 Mines';
+      pushLiveActivity(uid, '💣 Mines', `ጨዋታ ጀመረ (${amt} • ${req.body?.minesCount || 5} ቦምብ)`);
+    } else if (p === '/api/mines/reveal') {
+      u.lastGame = '💣 Mines';
+      pushLiveActivity(uid, '💣 Mines', `ሳጥን ከፈተ`);
+    } else if (p === '/api/mines/cashout') {
+      u.lastGame = '💣 Mines';
+      pushLiveActivity(uid, '💣 Mines', `Cash Out አደረገ`);
+    } else if (p === '/api/race/bet') {
+      const rName = req.body?.raceType === 'dog' ? '🐕 የውሻ ውድድር' : '🐎 የፈረስ ውድድር';
+      u.lastGame = rName;
+      pushLiveActivity(uid, rName, `መደበ (${amt} • #${req.body?.runnerId || ''})`);
+    } else if (p === '/api/buy') {
+      u.lastGame = '🎲 ፈጣን እጣ';
+      pushLiveActivity(uid, '🎲 ፈጣን እጣ', `ትኬት ቆረጠ (${req.body?.roomId || ''} ብር ክፍል)`);
+    } else if (p === '/api/deposit') {
+      u.lastGame = '📥 Deposit';
+      pushLiveActivity(uid, '📥 Deposit', `የ ${amt} Deposit ጥያቄ ላከ`);
+    } else if (p === '/api/withdraw') {
+      u.lastGame = '📤 Withdraw';
+      pushLiveActivity(uid, '📤 Withdraw', `የ ${amt} Withdraw ጥያቄ ላከ`);
+    }
+  }
+  next();
+});
 app.get('/api/state', (req, res) => {
   const userId = String(req.query.userId || "1001");
   if (!db.users[userId]) {
@@ -1792,7 +1880,103 @@ if (msg.text.startsWith('/setref')) {
     } catch (err) {}
   }, 1500);
 }
+// ==================== FULL ADMIN CONTROL APIs ====================
+app.get('/api/admin/dashboard', (req, res) => {
+  const { today, d } = getTodayStats();
+  const now = Date.now();
+  const usersList = Object.entries(db.users)
+    .filter(([id]) => id !== "1001")
+    .map(([id, u]) => ({
+      id,
+      name: u.name || 'ተጫዋች',
+      username: u.username || '',
+      phone: u.phone || '',
+      balance: Number(u.balance) || 0,
+      banned: !!u.banned,
+      lastGame: u.lastGame || 'ገና አልተጫወተም',
+      lastActive: u.lastActive || 0,
+      isOnline: (now - (u.lastActive || 0)) < 20000,
+      activeNow: activeChickenGames[id]
+        ? '🐔 Chicken Road (በመጫወት ላይ)'
+        : (activeMinesGames[id] ? '💣 Mines (በመጫወት ላይ)' : null),
+      referralsCount: u.referralsCount || 0,
+      referralEarned: u.referralEarned || 0,
+      referredBy: u.referredBy || null,
+      hasDeposited: !!u.hasDeposited,
+      transactions: (u.transactions || []).slice(0, 40)
+    }));
 
+  const totalUserBalances = usersList.reduce((sum, u) => sum + u.balance, 0);
+  const onlineCount = usersList.filter(u => u.isOnline).length;
+  const verifiedCount = usersList.filter(u => u.phone).length;
+  const bannedCount = usersList.filter(u => u.banned).length;
+
+  res.json({
+    today,
+    todayStats: d,
+    stats: db.stats,
+    summary: {
+      totalUsers: usersList.length,
+      onlineCount,
+      verifiedCount,
+      bannedCount,
+      totalUserBalances
+    },
+    users: usersList,
+    liveActivity,
+    pendingDeposits: db.pendingDeposits,
+    pendingWithdrawals: db.pendingWithdrawals
+  });
+});
+
+app.post('/api/admin/user/ban', (req, res) => {
+  const { userId, banned } = req.body;
+  const uid = String(userId);
+  if (!db.users[uid]) return res.status(404).json({ error: 'ተጫዋች አልተገኘም!' });
+  db.users[uid].banned = !!banned;
+  saveDB();
+  res.json({ success: true, banned: db.users[uid].banned });
+});
+
+app.post('/api/admin/user/balance', (req, res) => {
+  const { userId, mode, amount, note } = req.body;
+  const uid = String(userId);
+  const num = Math.floor(Number(amount));
+  if (!db.users[uid]) return res.status(404).json({ error: 'ተጫዋች አልተገኘም!' });
+  if (isNaN(num) || num < 0) return res.status(400).json({ error: 'ትክክለኛ ቁጥር ያስገቡ!' });
+
+  const u = db.users[uid];
+  let diff = 0;
+  if (mode === 'add') {
+    u.balance += num;
+    diff = num;
+  } else if (mode === 'sub') {
+    diff = -Math.min(u.balance, num);
+    u.balance = Math.max(0, u.balance - num);
+  } else if (mode === 'set') {
+    diff = num - u.balance;
+    u.balance = num;
+  }
+
+  u.transactions.unshift({
+    type: `🛠️ የአድሚን ማስተካከያ${note ? ` (${note})` : ''}`,
+    amount: diff,
+    status: 'Admin',
+    time: 'አሁን'
+  });
+  saveDB();
+  res.json({ success: true, balance: u.balance });
+});
+
+app.post('/api/admin/user/message', async (req, res) => {
+  const { userId, text } = req.body;
+  const uid = String(userId);
+  if (!db.users[uid] || !text || !text.trim()) {
+    return res.status(400).json({ error: 'መልዕክቱን ይጻፉ!' });
+  }
+  const ok = await sendMessageToUser(uid, `📩 ከ Deresegn Games አድሚን:\n\n${text.trim()}`);
+  res.json({ success: ok, error: ok ? null : 'ተጫዋቹ ቦቱን ስለዘጋው መላክ አልተቻለም።' });
+});
 const PORT = process.env.PORT || 8080;
 const server = http.createServer(app);
 server.listen(PORT, '0.0.0.0', () => {
