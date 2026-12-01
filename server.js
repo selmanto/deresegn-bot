@@ -1929,7 +1929,65 @@ if (BOT_TOKEN && BOT_TOKEN !== 'YOUR_TELEGRAM_BOT_TOKEN') {
             }
             continue;
           }
+if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
+            if (!db.adminChatId || chatId !== String(db.adminChatId)) continue;
 
+            // 1. ለተጫዋቾች /start ብቻ እንዲታይ
+            fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setMyCommands`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                commands: [{ command: 'start', description: '🎮 ጨዋታ ለመጀመር (Play Now)' }],
+                scope: { type: 'default' }
+              })
+            }).catch(() => {});
+
+            // 2. ለአንተ (አድሚን) ብቻ "/" ስትጽፍ ሁሉም ትዕዛዞች እንዲወጡ
+            fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setMyCommands`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                commands: [
+                  { command: 'admin', description: '📋 ሁሉንም የአድሚን ትዕዛዞች አሳይ' },
+                  { command: 'stats', description: '📊 የዛሬ እና ጠቅላላ የገቢ ሪፖርት' },
+                  { command: 'users', description: '👥 የተጫዋቾች ዝርዝር' },
+                  { command: 'remind', description: '🔔 ስልክ ላላጋሩ 10 ብር ቦነስ ማስታወሻ' },
+                  { command: 'broadcast', description: '📢 ለሁሉም መልዕክት ላክ (/broadcast ጽሑፍ)' },
+                  { command: 'chickendemo', description: '🐔 Chicken Demo (/chickendemo 6 ወይም 0)' },
+                  { command: 'setref', description: '🎬 ሪፈራል ማሳያ (/setref 135 2700)' },
+                  { command: 'win', description: '🐎 ፈረስ/ውሻ አሸናፊ (/win horse 4)' },
+                  { command: 'postnow', description: '🏆 የአሸናፊዎች ፖስት ወደ ቻናል ላክ' },
+                  { command: 'setchannel', description: '📣 ቻናል አገናኝ (/setchannel @ስም)' },
+                  { command: 'setsupport', description: '🆘 Support ቀይር (/setsupport @ስም)' }
+                ],
+                scope: { type: 'chat', chat_id: Number(chatId) }
+              })
+            }).catch(() => {});
+
+            const menuText =
+              `🛠️ የአድሚን ቁልፎች ዝርዝር (Admin Commands)\n` +
+              `━━━━━━━━━━━━━━━━━━\n` +
+              `📌 በ1 ንክኪ የሚሰሩ (ቀጥታ ይንኩዋቸው)፦\n` +
+              `• /stats — የዛሬና ጠቅላላ የገቢ ሪፖርት\n` +
+              `• /users — የመጨረሻዎቹ 30 ተጫዋቾች ዝርዝር\n` +
+              `• /remind — ስልክ ላላጋሩ የ10 ብር ማስታወሻ ላክ\n` +
+              `• /postnow — የአሸናፊዎች ዝርዝር ወደ ቻናል ላክ\n\n` +
+              `📌 ጽሑፍ/ቁጥር ተጨምሮባቸው የሚላኩ፦\n` +
+              `• /broadcast ጽሑፍ — ለሁሉም መልዕክት መላክ (ፎቶ ላይም ይሰራል)\n` +
+              `• /chickendemo 6 — Chicken Road ቪዲዮ ቀረጻ (ማጥፊያ: /chickendemo 0)\n` +
+              `• /setref 135 2700 — ሪፈራልና ዋሌት ማሳያ (መመለሻ: /setref 0 50)\n` +
+              `• /win horse 4 — የፈረስ/ውሻ አሸናፊ መምረጫ (/win dog 2)\n` +
+              `• /setchannel @ስም — የቴሌግራም ቻናል ማገናኛ\n` +
+              `• /setsupport @ስም — የSupport ሊንክ መቀየሪያ\n\n` +
+              `💡 ከአሁን በኋላ ቻቱ ላይ "/" ብለህ ብቻ ስትጽፍ ሁሉም ትዕዛዞች በዝርዝር ይወጡልሃል!`;
+
+            await sendMessageToUser(chatId, menuText, {
+              reply_markup: {
+                inline_keyboard: [[{ text: "🌐 Admin Database Website ክፈት", url: `${PUBLIC_URL}/admin.html` }]]
+              }
+            });
+            continue;
+          }
           if (msg.text.startsWith('/postnow')) {
             if (db.adminChatId && chatId !== String(db.adminChatId)) continue;
             await postWinnersToChannel();
