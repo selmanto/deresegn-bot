@@ -9,7 +9,7 @@ const BOT_TOKEN = '9287818773:AAFMcBPcMlqRMjDx4YOv6OtabZBFi8TDTIs';
 const PUBLIC_URL = 'https://deresegn-bot-sips.onrender.com';
 const DEFAULT_SUPPORT_URL = 'https://t.me/Deresengsupport';
 const MONGO_URI = 'mongodb+srv://selmantoon_db_user:nb7Kam5fxPcwWWS8@cluster0.jdz7hsp.mongodb.net/deresegnbot?retryWrites=true&w=majority';
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Deresegn@2026'; // ፓስወርድህን እዚህ መቀየር ትችላለህ
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'Deresegn@2026';
 
 const MIN_RACE_BET = 10;
 const MAX_RACE_BET = 50;
@@ -23,15 +23,20 @@ const MAX_CRASH_BET = 50;
 const MIN_CHICKEN_BET = 10;
 const MAX_CHICKEN_BET = 50;
 
+const MIN_KENO_BET = 10;
+const MAX_KENO_BET = 50;
+
 const DEFAULT_SETTINGS = {
-  chickenPenalty: 0.07,     // ከመደበኛው የማለፍ ዕድል የሚቀነስ (0 = መደበኛ, 0.07 = መካከለኛ, 0.15 = ጠንካራ)
+  chickenPenalty: 0.07,
   chickenMaxPayout: 600,
-  crashRtp: 0.94,           // 0.94 = 94% RTP (6% edge), 0.85 = 15% edge
+  crashRtp: 0.94,
   crashMaxMult: 15,
   crashMaxPayout: 600,
-  minesRtp: 0.94,           // 0.94 = 94% RTP
-  minesTrapChance: 0,       // 0% - 35% ተጨማሪ የቦምብ መጠመድ ዕድል
-  minesMaxPayout: 600
+  minesRtp: 0.94,
+  minesTrapChance: 0,
+  minesMaxPayout: 600,
+  kenoBias: 0.08,           // ከ0.00 እስከ 0.30 (የካዝና ጥበቃ)
+  kenoMaxPayout: 1000
 };
 
 const app = express();
@@ -558,6 +563,44 @@ function serializeChickenForUser(game) {
   };
 }
 
+// ==================== 6. KENO GAME (1-80 BOARD, PICK 1-10, DRAW 20) ====================
+const KENO_PAYOUTS = {
+  1: { 1: 3.5 },
+  2: { 1: 1.0, 2: 9.0 },
+  3: { 2: 2.5, 3: 25.0 },
+  4: { 2: 1.5, 3: 7.0, 4: 60.0 },
+  5: { 3: 3.0, 4: 18.0, 5: 100.0 },
+  6: { 3: 2.0, 4: 8.0, 5: 40.0, 6: 150.0 },
+  7: { 3: 1.5, 4: 5.0, 5: 20.0, 6: 80.0, 7: 200.0 },
+  8: { 4: 3.0, 5: 12.0, 6: 45.0, 7: 120.0, 8: 250.0 },
+  9: { 4: 2.0, 5: 8.0, 6: 25.0, 7: 80.0, 8: 150.0, 9: 300.0 },
+  10: { 5: 4.0, 6: 15.0, 7: 45.0, 8: 100.0, 9: 200.0, 10: 500.0 }
+};
+
+function drawKenoNumbers(picksSet, bias) {
+  const allNums = Array.from({ length: 80 }, (_, i) => i + 1);
+  const nonPicks = shuffleArray(allNums.filter(n => !picksSet.has(n)));
+  const rawDraw = shuffleArray(allNums).slice(0, 20);
+  const drawnSet = new Set();
+
+  for (const num of rawDraw) {
+    if (picksSet.has(num) && bias > 0 && Math.random() < bias) {
+      let replacement = null;
+      while (nonPicks.length > 0) {
+        const candidate = nonPicks.pop();
+        if (!drawnSet.has(candidate) && !rawDraw.includes(candidate)) {
+          replacement = candidate;
+          break;
+        }
+      }
+      drawnSet.add(replacement || num);
+    } else {
+      drawnSet.add(num);
+    }
+  }
+  return Array.from(drawnSet);
+}
+
 // Main 1-second Game Loop (Rooms + Races)
 setInterval(() => {
   Object.values(rooms).forEach(room => {
@@ -670,7 +713,7 @@ app.use((req, res, next) => {
 
   if (p === '/api/state' || p === '/api/crash/state') return next();
 
-  const protectedRoutes = ['/api/chicken', '/api/crash', '/api/mines', '/api/race', '/api/buy', '/api/deposit', '/api/withdraw'];
+  const protectedRoutes = ['/api/keno', '/api/chicken', '/api/crash', '/api/mines', '/api/race', '/api/buy', '/api/deposit', '/api/withdraw'];
   const isTracked = protectedRoutes.some(r => p.startsWith(r));
 
   if (isTracked) {
@@ -679,7 +722,11 @@ app.use((req, res, next) => {
     }
 
     const amt = req.body?.amount ? `${req.body.amount} ብር` : '';
-    if (p === '/api/chicken/start') {
+    if (p === '/api/keno/play') {
+      const cnt = Array.isArray(req.body?.picks) ? req.body.picks.length : 0;
+      u.lastGame = '🎱 Keno';
+      pushLiveActivity(uid, '🎱 Keno', `ተጫወተ (${amt} • ${cnt} ቁጥር)`);
+    } else if (p === '/api/chicken/start') {
       u.lastGame = '🐔 Chicken Road';
       pushLiveActivity(uid, '🐔 Chicken Road', `ጨዋታ ጀመረ (${amt} • ${req.body?.mode || 'easy'})`);
     } else if (p === '/api/chicken/step') {
@@ -741,6 +788,7 @@ app.get('/api/state', (req, res) => {
     }
     saveDB();
   }
+  const s = getSettings();
   res.json({
     user: db.users[userId],
     rooms,
@@ -748,8 +796,83 @@ app.get('/api/state', (req, res) => {
     crash: serializeCrashForUser(userId),
     activeMines: activeMinesGames[userId] ? serializeMinesForUser(activeMinesGames[userId], false) : null,
     activeChicken: activeChickenGames[userId] ? serializeChickenForUser(activeChickenGames[userId]) : null,
+    kenoConfig: {
+      payouts: KENO_PAYOUTS,
+      minBet: MIN_KENO_BET,
+      maxBet: MAX_KENO_BET,
+      maxPayout: s.kenoMaxPayout
+    },
     winnersHistory: db.winnersHistory,
     botUsername
+  });
+});
+
+// ==================== KENO API ENDPOINT ====================
+app.post('/api/keno/play', (req, res) => {
+  const { userId = "1001", amount, picks } = req.body;
+  const uid = String(userId);
+  const user = db.users[uid];
+  const numAmount = Math.floor(Number(amount));
+
+  if (!user) return res.status(400).json({ error: "ተጫዋች አልተገኘም!" });
+  if (!numAmount || numAmount < MIN_KENO_BET || numAmount > MAX_KENO_BET) {
+    return res.status(400).json({ error: `መደቡ ከ ${MIN_KENO_BET} እስከ ${MAX_KENO_BET} ብር መሆን አለበት!` });
+  }
+  if (!Array.isArray(picks)) {
+    return res.status(400).json({ error: "እባክዎ ቁጥሮችን ይምረጡ!" });
+  }
+
+  const cleanPicks = [...new Set(picks.map(n => Math.floor(Number(n))).filter(n => Number.isInteger(n) && n >= 1 && n <= 80))];
+  if (cleanPicks.length < 1 || cleanPicks.length > 10) {
+    return res.status(400).json({ error: "ከ 1 እስከ 10 ቁጥሮችን ብቻ ይምረጡ!" });
+  }
+  if (user.balance < numAmount) {
+    return res.status(400).json({ error: `በቂ ቀሪ ሂሳብ የለም! (${numAmount} ብር ያስፈልጋል)` });
+  }
+
+  const s = getSettings();
+  user.balance -= numAmount;
+  user.transactions.unshift({
+    type: `🎱 Keno መደብ (${cleanPicks.length} ቁጥር)`,
+    amount: -numAmount,
+    time: "አሁን"
+  });
+
+  const { d } = getTodayStats();
+  d.bets += numAmount;
+  db.stats.totalBets += numAmount;
+
+  const picksSet = new Set(cleanPicks);
+  const drawn = drawKenoNumbers(picksSet, s.kenoBias);
+  const hits = drawn.filter(n => picksSet.has(n)).sort((a, b) => a - b);
+  const payTable = KENO_PAYOUTS[cleanPicks.length] || {};
+  const mult = payTable[hits.length] || 0;
+  const payout = mult > 0 ? Math.min(s.kenoMaxPayout, Math.round(numAmount * mult)) : 0;
+
+  if (payout > 0) {
+    user.balance += payout;
+    user.transactions.unshift({
+      type: `🎱 Keno ሽልማት (${hits.length}/${cleanPicks.length} አገኙ • x${mult})`,
+      amount: payout,
+      status: 'Credited',
+      time: "አሁን"
+    });
+    d.wins += payout;
+    db.stats.totalWins += payout;
+  }
+
+  saveDB();
+
+  res.json({
+    success: true,
+    balance: user.balance,
+    picks: cleanPicks.sort((a, b) => a - b),
+    drawn,
+    hits,
+    hitsCount: hits.length,
+    multiplier: mult,
+    payout,
+    maxPayout: s.kenoMaxPayout
   });
 });
 
@@ -1136,7 +1259,6 @@ app.post('/api/mines/reveal', (req, res) => {
   const s = getSettings();
   let isHitBomb = game.mines.includes(idx);
 
-  // አድሚን ተጨማሪ የቦምብ መጠመድ ዕድል (minesTrapChance) ካበራ
   if (!isHitBomb && s.minesTrapChance > 0 && Math.random() < (s.minesTrapChance / 100)) {
     const swapIdx = game.mines.findIndex(m => !game.revealed.includes(m));
     if (swapIdx !== -1) {
@@ -1459,6 +1581,9 @@ app.post('/api/admin/settings', (req, res) => {
   if (b.minesTrapChance !== undefined) curr.minesTrapChance = Math.max(0, Math.min(40, Math.floor(Number(b.minesTrapChance) || 0)));
   if (b.minesMaxPayout !== undefined) curr.minesMaxPayout = Math.max(50, Math.min(5000, Math.floor(Number(b.minesMaxPayout) || 600)));
 
+  if (b.kenoBias !== undefined) curr.kenoBias = Math.max(0, Math.min(0.30, Number(b.kenoBias) || 0));
+  if (b.kenoMaxPayout !== undefined) curr.kenoMaxPayout = Math.max(100, Math.min(10000, Math.floor(Number(b.kenoMaxPayout) || 1000)));
+
   if (b.adminChickenSafeSteps !== undefined) {
     adminChickenSafeSteps = Math.max(0, Math.min(10, Math.floor(Number(b.adminChickenSafeSteps) || 0)));
   }
@@ -1622,7 +1747,7 @@ async function postWinnersToChannel() {
 
   const postText =
     `🎉 የደረሰኝ ጌም — የሰዓቱ አሸናፊዎች! 🎉\n\n` +
-    `በአዲሱ 🐔 Chicken Road፣ 🚕 Lada Crash፣ 💣 Mines፣ የፈረስ/ውሻ ውድድር እና ፈጣን እጣ አሸናፊ የሆኑ እድለኞች ሽልማታቸው ወዲያውኑ ወደ ዋሌታቸው ገብቷል! 💸\n\n` +
+    `በአዲሱ 🎱 Keno፣ 🐔 Chicken Road፣ 🚕 Lada Crash፣ 💣 Mines፣ የፈረስ/ውሻ ውድድር እና ፈጣን እጣ አሸናፊ የሆኑ እድለኞች ሽልማታቸው ወዲያውኑ ወደ ዋሌታቸው ገብቷል! 💸\n\n` +
     `${recentWinners}\n\n` +
     `🔥 ቀጣዩ ዙር አሁን ተጀምሯል!\n` +
     `👇 ለመጫወት ከታች ያለውን ቁልፍ ይጫኑ፦`;
@@ -1682,7 +1807,7 @@ if (BOT_TOKEN && BOT_TOKEN !== 'YOUR_TELEGRAM_BOT_TOKEN') {
             if (cbData === 'my_invite') {
               const u = db.users[callerId] || { referralsCount: 0, referralEarned: 0 };
               const refLink = `https://t.me/${botUsername || 'Deresegn16Bot'}?start=ref_${callerId}`;
-              const shareText = encodeURIComponent(`🎁 🐔 Chicken Road፣ 🚕 Lada Crash፣ 💣 Mines፣ የፈረስ/ውሻ ውድድር እና ፈጣን እጣ! አሁኑኑ ሲገቡ የ 10 ብር ነጻ ቦነስ ይሰጣል 👇`);
+              const shareText = encodeURIComponent(`🎁 🎱 Keno፣ 🐔 Chicken Road፣ 🚕 Lada Crash፣ 💣 Mines፣ የፈረስ/ውሻ ውድድር እና ፈጣን እጣ! አሁኑኑ ሲገቡ የ 10 ብር ነጻ ቦነስ ይሰጣል 👇`);
               const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(refLink)}&text=${shareText}`;
 
               await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/answerCallbackQuery`, {
@@ -1929,10 +2054,10 @@ if (BOT_TOKEN && BOT_TOKEN !== 'YOUR_TELEGRAM_BOT_TOKEN') {
             }
             continue;
           }
-if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
+
+          if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
             if (!db.adminChatId || chatId !== String(db.adminChatId)) continue;
 
-            // 1. ለተጫዋቾች /start ብቻ እንዲታይ
             fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setMyCommands`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1942,7 +2067,6 @@ if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
               })
             }).catch(() => {});
 
-            // 2. ለአንተ (አድሚን) ብቻ "/" ስትጽፍ ሁሉም ትዕዛዞች እንዲወጡ
             fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setMyCommands`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -1967,19 +2091,15 @@ if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
             const menuText =
               `🛠️ የአድሚን ቁልፎች ዝርዝር (Admin Commands)\n` +
               `━━━━━━━━━━━━━━━━━━\n` +
-              `📌 በ1 ንክኪ የሚሰሩ (ቀጥታ ይንኩዋቸው)፦\n` +
               `• /stats — የዛሬና ጠቅላላ የገቢ ሪፖርት\n` +
               `• /users — የመጨረሻዎቹ 30 ተጫዋቾች ዝርዝር\n` +
               `• /remind — ስልክ ላላጋሩ የ10 ብር ማስታወሻ ላክ\n` +
-              `• /postnow — የአሸናፊዎች ዝርዝር ወደ ቻናል ላክ\n\n` +
-              `📌 ጽሑፍ/ቁጥር ተጨምሮባቸው የሚላኩ፦\n` +
-              `• /broadcast ጽሑፍ — ለሁሉም መልዕክት መላክ (ፎቶ ላይም ይሰራል)\n` +
-              `• /chickendemo 6 — Chicken Road ቪዲዮ ቀረጻ (ማጥፊያ: /chickendemo 0)\n` +
-              `• /setref 135 2700 — ሪፈራልና ዋሌት ማሳያ (መመለሻ: /setref 0 50)\n` +
-              `• /win horse 4 — የፈረስ/ውሻ አሸናፊ መምረጫ (/win dog 2)\n` +
-              `• /setchannel @ስም — የቴሌግራም ቻናል ማገናኛ\n` +
-              `• /setsupport @ስም — የSupport ሊንክ መቀየሪያ\n\n` +
-              `💡 ከአሁን በኋላ ቻቱ ላይ "/" ብለህ ብቻ ስትጽፍ ሁሉም ትዕዛዞች በዝርዝር ይወጡልሃል!`;
+              `• /postnow — የአሸናፊዎች ዝርዝር ወደ ቻናል ላክ\n` +
+              `• /broadcast ጽሑፍ — ለሁሉም መልዕክት መላክ\n` +
+              `• /chickendemo 6 — Chicken Road ቪዲዮ ቀረጻ\n` +
+              `• /setref 135 2700 — ሪፈራልና ዋሌት ማሳያ\n` +
+              `• /win horse 4 — የፈረስ/ውሻ አሸናፊ መምረጫ\n\n` +
+              `💡 ቻቱ ላይ "/" ብለህ ስትጽፍ ሁሉም ትዕዛዞች ይወጡልሃል!`;
 
             await sendMessageToUser(chatId, menuText, {
               reply_markup: {
@@ -1988,6 +2108,7 @@ if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
             });
             continue;
           }
+
           if (msg.text.startsWith('/postnow')) {
             if (db.adminChatId && chatId !== String(db.adminChatId)) continue;
             await postWinnersToChannel();
@@ -2064,7 +2185,7 @@ if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
             for (const uid of unverifiedIds) {
               const ok = await sendMessageToUser(
                 uid,
-                `🎁 የ 10 ብር ነጻ መጫወቻ ቦነስዎ እየጠበቀዎት ነው!\n\nስልክ ቁጥርዎን አረጋግጠው ወዲያውኑ 10 ብር ነጻ ቦነስ ለመውሰድና አዲሱን 🐔 Chicken Road፣ 🚕 Lada Crash፣ 💣 Mines፣ የፈረስ/ውሻ ውድድር እና ፈጣን እጣ ለመጫወት ከታች ያለውን ቁልፍ ይጫኑ 👇`,
+                `🎁 የ 10 ብር ነጻ መጫወቻ ቦነስዎ እየጠበቀዎት ነው!\n\nስልክ ቁጥርዎን አረጋግጠው ወዲያውኑ 10 ብር ነጻ ቦነስ ለመውሰድና አዲሱን 🎱 Keno፣ 🐔 Chicken Road፣ 🚕 Lada Crash፣ 💣 Mines፣ የፈረስ/ውሻ ውድድር እና ፈጣን እጣ ለመጫወት ከታች ያለውን ቁልፍ ይጫኑ 👇`,
                 {
                   reply_markup: {
                     keyboard: [
@@ -2085,7 +2206,7 @@ if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
             if (!db.adminChatId || chatId !== String(db.adminChatId)) continue;
             const broadcastMsg = msg.text.replace(/^\/broadcast\s*/i, '').trim();
             if (!broadcastMsg) {
-              await sendMessageToUser(chatId, `⚠️ የሚላከውን መልዕክት አብረው ይጻፉ!\n\nምሳሌ፦\n/broadcast 🐔 አዲስ Chicken Road ጨዋታ ተጨምሯል! አሁኑኑ ገብተው ይጫወቱ!`);
+              await sendMessageToUser(chatId, `⚠️ የሚላከውን መልዕክት አብረው ይጻፉ!\n\nምሳሌ፦\n/broadcast 🎱 አዲስ Keno ጨዋታ ተጨምሯል! አሁኑኑ ገብተው ይጫወቱ!`);
               continue;
             }
 
@@ -2157,7 +2278,7 @@ if (msg.text.startsWith('/admin') || msg.text.startsWith('/help')) {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 chat_id: chatId,
-                text: `🎉 እንኳን ወደ Deresegn Games በደህና መጡ, ${firstName}! 🎉\n\n🐔 Chicken Road • 🚕 Lada Crash • 💣 Mines • 🐎 ፈረስ • 🐕 ውሻ • 🎲 ፈጣን እጣ\n👇 ከታች ይምረጡ፦`,
+                text: `🎉 እንኳን ወደ Deresegn Games በደህና መጡ, ${firstName}! 🎉\n\n🎱 Keno • 🐔 Chicken Road • 🚕 Lada Crash • 💣 Mines • 🐎 ፈረስ • 🐕 ውሻ • 🎲 ፈጣን እጣ\n👇 ከታች ይምረጡ፦`,
                 reply_markup: {
                   inline_keyboard: [
                     [{ text: "🎮 Play Now", web_app: { url: PUBLIC_URL } }],
