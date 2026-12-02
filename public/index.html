@@ -170,6 +170,10 @@
             transform: scale(0.97);
         }
 
+        .game-card.card-keno {
+            background: linear-gradient(145deg, #4c1d95 0%, #6d28d9 55%, #2e1065 100%);
+        }
+
         .game-card.card-chicken {
             background: linear-gradient(145deg, #9a3412 0%, #ea580c 55%, #431407 100%);
         }
@@ -275,6 +279,116 @@
             font-size: 12px;
             font-weight: 700;
             cursor: pointer;
+        }
+
+        /* ==================== KENO GAME STYLES ==================== */
+        .keno-board {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 5px;
+            background: #0f172a;
+            padding: 8px;
+            border-radius: 12px;
+            border: 1px solid #334155;
+            margin: 10px 0;
+        }
+
+        .keno-cell {
+            aspect-ratio: 1 / 1;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            color: #e2e8f0;
+            font-size: 12px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            user-select: none;
+            transition: transform 0.12s, background 0.15s;
+        }
+
+        .keno-cell:active {
+            transform: scale(0.92);
+        }
+
+        .keno-cell.picked {
+            background: linear-gradient(135deg, #2563eb, #3b82f6);
+            border-color: #93c5fd;
+            color: #fff;
+            box-shadow: 0 0 8px rgba(59, 130, 246, 0.55);
+        }
+
+        .keno-cell.drawn {
+            background: #334155;
+            border-color: #94a3b8;
+            color: #fde047;
+        }
+
+        .keno-cell.hit {
+            background: linear-gradient(135deg, #059669, #10b981) !important;
+            border-color: #6ee7b7 !important;
+            color: #fff !important;
+            transform: scale(1.08);
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.85);
+        }
+
+        .keno-payout-strip {
+            display: flex;
+            gap: 6px;
+            overflow-x: auto;
+            padding: 6px 2px;
+            margin-bottom: 6px;
+        }
+
+        .keno-pay-pill {
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 5px 9px;
+            font-size: 11px;
+            white-space: nowrap;
+            color: #cbd5e1;
+        }
+
+        .keno-pay-pill.won-tier {
+            background: rgba(16, 185, 129, 0.25);
+            border-color: #10b981;
+            color: #6ee7b7;
+            font-weight: 800;
+        }
+
+        .keno-balls-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            min-height: 30px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 7px;
+            margin-top: 8px;
+        }
+
+        .keno-ball {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #1e293b;
+            border: 1px solid #475569;
+            font-size: 11px;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #f8fafc;
+        }
+
+        .keno-ball.hit-ball {
+            background: #10b981;
+            border-color: #6ee7b7;
+            color: #fff;
         }
 
         /* ==================== CHICKEN ROAD STYLES ==================== */
@@ -1281,7 +1395,7 @@
         </div>
     </div>
 
-    <!-- TAB 1: ጨዋታዎች (LOBBY + 6 GAMES) -->
+    <!-- TAB 1: ጨዋታዎች (LOBBY + 7 GAMES) -->
     <div id="tab-play" class="tab-content active">
 
         <!-- SUB-VIEW A: GAME LOBBY (2-COLUMN GRID) -->
@@ -1293,17 +1407,31 @@
 
             <div class="lobby-hero">
                 <h2>🎮 መጫወት የሚፈልጉትን ጌም ይምረጡ</h2>
-                <p>በአንድ ዋሌት 6 ፈጣን ጨዋታዎች — ፈጣን ቴሌብር ገቢ እና ወጪ!</p>
+                <p>በአንድ ዋሌት 7 ፈጣን ጨዋታዎች — ፈጣን ቴሌብር ገቢ እና ወጪ!</p>
             </div>
 
-            <div class="lobby-title">⚡ ፈጣን ጨዋታዎች (6 GAMES)</div>
+            <div class="lobby-title">⚡ ፈጣን ጨዋታዎች (7 GAMES)</div>
 
             <div class="lobby-grid">
-                <!-- Card 1: Chicken Road -->
-                <div class="game-card card-chicken" onclick="openGame('chicken')">
+                <!-- Card 1: Keno -->
+                <div class="game-card card-keno" onclick="openGame('keno')">
                     <div>
                         <div class="game-badge-row">
                             <span class="hot-badge" style="background:#f59e0b; color:#000;">NEW</span>
+                            <span class="live-badge">🎱 1–80</span>
+                        </div>
+                        <span class="game-big-icon">🎱</span>
+                        <h3>Keno (ኬኖ)</h3>
+                        <p>ቁጥር መርጠው እስከ <b>x500.0</b> ያሸንፉ</p>
+                    </div>
+                    <span class="play-pill">ተጫወት ▶</span>
+                </div>
+
+                <!-- Card 2: Chicken Road -->
+                <div class="game-card card-chicken" onclick="openGame('chicken')">
+                    <div>
+                        <div class="game-badge-row">
+                            <span class="hot-badge" style="background:#f59e0b; color:#000;">HOT</span>
                             <span class="live-badge">⚡ ፈጣን</span>
                         </div>
                         <span class="game-big-icon">🐔</span>
@@ -1313,7 +1441,7 @@
                     <span class="play-pill">ተጫወት ▶</span>
                 </div>
 
-                <!-- Card 2: Lada Crash -->
+                <!-- Card 3: Lada Crash -->
                 <div class="game-card card-crash" onclick="openGame('crash')">
                     <div>
                         <div class="game-badge-row">
@@ -1327,7 +1455,7 @@
                     <span class="play-pill">ተጫወት ▶</span>
                 </div>
 
-                <!-- Card 3: Mines -->
+                <!-- Card 4: Mines -->
                 <div class="game-card card-mines" onclick="openGame('mines')">
                     <div>
                         <div class="game-badge-row">
@@ -1341,7 +1469,7 @@
                     <span class="play-pill">ተጫወት ▶</span>
                 </div>
 
-                <!-- Card 4: Horse Racing -->
+                <!-- Card 5: Horse Racing -->
                 <div class="game-card card-horse" onclick="openGame('horse')">
                     <div>
                         <div class="game-badge-row">
@@ -1355,7 +1483,7 @@
                     <span class="play-pill">ተጫወት ▶</span>
                 </div>
 
-                <!-- Card 5: Dog Racing -->
+                <!-- Card 6: Dog Racing -->
                 <div class="game-card card-dog" onclick="openGame('dog')">
                     <div>
                         <div class="game-badge-row">
@@ -1369,7 +1497,7 @@
                     <span class="play-pill">ተጫወት ▶</span>
                 </div>
 
-                <!-- Card 6: Deresegn Eta -->
+                <!-- Card 7: Deresegn Eta -->
                 <div class="game-card card-eta" onclick="openGame('eta')">
                     <div>
                         <div class="game-badge-row">
@@ -1383,6 +1511,47 @@
                     <span class="play-pill">ተጫወት ▶</span>
                 </div>
             </div>
+        </div>
+
+        <!-- SUB-VIEW G: KENO GAME -->
+        <div id="view-keno" class="game-view">
+            <div class="game-top-bar">
+                <button class="back-btn" onclick="openLobby()">⬅ ወደ ጨዋታዎች</button>
+                <span style="font-size:13px; font-weight:800; color:#c4b5fd;">🎱 Keno (1–80)</span>
+                <span id="keno-picked-count" style="font-size:11px; color:#38bdf8; font-weight:800;">0 / 10</span>
+            </div>
+
+            <!-- የሽልማት ሰንጠረዥ -->
+            <div id="keno-payout-strip" class="keno-payout-strip">
+                <div class="keno-pay-pill">ከ 1 እስከ 10 ቁጥሮችን ይምረጡ (20 ኳስ ይወጣል)</div>
+            </div>
+
+            <!-- 8x10 የቁጥር ሰሌዳ -->
+            <div id="keno-board" class="keno-board"></div>
+
+            <!-- Quick Pick & Clear -->
+            <div style="display:flex; gap:8px; margin-bottom:10px;">
+                <button id="keno-quick-btn" onclick="kenoQuickPick()" style="flex:1; background:#1d4ed8; color:#fff; border:none; padding:9px; border-radius:9px; font-size:12px; font-weight:700; cursor:pointer;">🎲 ራሱ ይምረጥ (Quick Pick 5)</button>
+                <button id="keno-clear-btn" onclick="kenoClearPicks()" style="background:#334155; color:#fff; border:none; padding:9px 12px; border-radius:9px; font-size:12px; font-weight:700; cursor:pointer;">🧹 አጽዳ</button>
+            </div>
+
+            <!-- መደብ እና መጫወቻ ቁልፍ -->
+            <div class="mines-controls">
+                <div style="font-size:11px; color:var(--muted); margin-bottom:5px;">የመደብ ብር ይምረጡ (ከ10 - 50 ብር)፦</div>
+                <div class="stake-row" id="keno-stake-row">
+                    <div class="stake-btn active" onclick="selectKenoStake(10, this)">10 ብር</div>
+                    <div class="stake-btn" onclick="selectKenoStake(20, this)">20 ብር</div>
+                    <div class="stake-btn" onclick="selectKenoStake(30, this)">30 ብር</div>
+                    <div class="stake-btn" onclick="selectKenoStake(50, this)">50 ብር</div>
+                </div>
+                <button class="btn-main" id="keno-play-btn" onclick="playKenoRound()">
+                    🎱 ተጫወት (10 ብር)
+                </button>
+            </div>
+
+            <!-- ውጤት እና የወጡ 20 ኳሶች -->
+            <div id="keno-result-banner" class="mines-banner" style="margin-top:10px;"></div>
+            <div id="keno-balls-bar" class="keno-balls-bar" style="display:none;"></div>
         </div>
 
         <!-- SUB-VIEW F: CHICKEN ROAD GAME -->
@@ -1747,12 +1916,29 @@
         const userId = String(tg.initDataUnsafe?.user?.id || "1001");
         document.getElementById('playerName').value = tg.initDataUnsafe?.user?.first_name || "ተጫዋች";
 
-        let activeView = 'lobby'; // 'lobby', 'chicken', 'crash', 'mines', 'eta', 'race'
+        let activeView = 'lobby'; // 'lobby', 'keno', 'chicken', 'crash', 'mines', 'eta', 'race'
         let currentRoomId = "300";
         let currentRaceType = "horse";
         let selectedSlots = [];
         let selectedRunnerId = null;
         let selectedRaceStake = 10;
+
+        // Keno State
+        const KENO_PAYOUT_TABLE = {
+            1: { 1: 3.5 },
+            2: { 1: 1.0, 2: 9.0 },
+            3: { 2: 2.5, 3: 25.0 },
+            4: { 2: 1.5, 3: 7.0, 4: 60.0 },
+            5: { 3: 3.0, 4: 18.0, 5: 100.0 },
+            6: { 3: 2.0, 4: 8.0, 5: 40.0, 6: 150.0 },
+            7: { 3: 1.5, 4: 5.0, 5: 20.0, 6: 80.0, 7: 200.0 },
+            8: { 4: 3.0, 5: 12.0, 6: 45.0, 7: 120.0, 8: 250.0 },
+            9: { 4: 2.0, 5: 8.0, 6: 25.0, 7: 80.0, 8: 150.0, 9: 300.0 },
+            10: { 5: 4.0, 6: 15.0, 7: 45.0, 8: 100.0, 9: 200.0, 10: 500.0 }
+        };
+        let kenoPicks = new Set();
+        let kenoStake = 10;
+        let kenoIsDrawing = false;
 
         // Chicken Road State
         const CHICKEN_MODES_UI = {
@@ -1797,7 +1983,11 @@
 
         function openGame(game) {
             switchTab('play', document.getElementById('nav-play'));
-            if (game === 'eta') {
+            if (game === 'keno') {
+                initKenoBoard();
+                setGameView('keno');
+                syncKenoBoardUI();
+            } else if (game === 'eta') {
                 setGameView('eta');
                 renderUI();
             } else if (game === 'mines') {
@@ -1817,6 +2007,167 @@
                 builtTrackType = null;
                 setGameView('race');
                 renderUI();
+            }
+        }
+
+        // ==================== KENO FUNCTIONS ====================
+        function initKenoBoard() {
+            const board = document.getElementById('keno-board');
+            if (!board || board.children.length > 0) return;
+            let html = '';
+            for (let i = 1; i <= 80; i++) {
+                html += `<div class="keno-cell" id="kcell-${i}" onclick="toggleKenoPick(${i})">${i}</div>`;
+            }
+            board.innerHTML = html;
+        }
+
+        function toggleKenoPick(num) {
+            if (kenoIsDrawing) return;
+            clearKenoDrawVisuals();
+            if (kenoPicks.has(num)) {
+                kenoPicks.delete(num);
+            } else {
+                if (kenoPicks.size >= 10) {
+                    alert('ከ 10 ቁጥሮች በላይ መምረጥ አይቻልም!');
+                    return;
+                }
+                kenoPicks.add(num);
+            }
+            syncKenoBoardUI();
+        }
+
+        function clearKenoDrawVisuals() {
+            for (let i = 1; i <= 80; i++) {
+                const el = document.getElementById(`kcell-${i}`);
+                if (el) el.classList.remove('drawn', 'hit');
+            }
+            const bar = document.getElementById('keno-balls-bar');
+            const banner = document.getElementById('keno-result-banner');
+            if (bar) { bar.innerHTML = ''; bar.style.display = 'none'; }
+            if (banner) { banner.className = 'mines-banner'; banner.innerText = ''; }
+        }
+
+        function syncKenoBoardUI(matchedCount = -1) {
+            for (let i = 1; i <= 80; i++) {
+                const el = document.getElementById(`kcell-${i}`);
+                if (el) el.classList.toggle('picked', kenoPicks.has(i));
+            }
+            const cnt = kenoPicks.size;
+            const cntEl = document.getElementById('keno-picked-count');
+            if (cntEl) cntEl.innerText = `${cnt} / 10`;
+
+            const playBtn = document.getElementById('keno-play-btn');
+            if (playBtn && !kenoIsDrawing) {
+                playBtn.innerText = cnt > 0
+                    ? `🎱 ተጫወት (${kenoStake} ብር • ${cnt} ቁጥር)`
+                    : `🎱 ተጫወት (${kenoStake} ብር)`;
+            }
+
+            const strip = document.getElementById('keno-payout-strip');
+            if (!strip) return;
+            if (cnt === 0) {
+                strip.innerHTML = `<div class="keno-pay-pill">ከ 1 እስከ 10 ቁጥሮችን ይምረጡ (20 ኳስ ይወጣል)</div>`;
+                return;
+            }
+            const table = KENO_PAYOUT_TABLE[cnt] || {};
+            strip.innerHTML = Object.entries(table).map(([hits, mult]) => `
+                <div class="keno-pay-pill ${Number(hits) === matchedCount ? 'won-tier' : ''}">
+                    ${hits} ካገኙ ➔ <b>x${mult}</b>
+                </div>
+            `).join('');
+        }
+
+        function kenoQuickPick() {
+            if (kenoIsDrawing) return;
+            clearKenoDrawVisuals();
+            kenoPicks.clear();
+            while (kenoPicks.size < 5) {
+                kenoPicks.add(Math.floor(Math.random() * 80) + 1);
+            }
+            syncKenoBoardUI();
+        }
+
+        function kenoClearPicks() {
+            if (kenoIsDrawing) return;
+            clearKenoDrawVisuals();
+            kenoPicks.clear();
+            syncKenoBoardUI();
+        }
+
+        function selectKenoStake(amount, el) {
+            if (kenoIsDrawing) return;
+            kenoStake = amount;
+            document.querySelectorAll('#keno-stake-row .stake-btn').forEach(b => b.classList.remove('active'));
+            el.classList.add('active');
+            syncKenoBoardUI();
+        }
+
+        async function playKenoRound() {
+            if (kenoIsDrawing) return;
+            if (kenoPicks.size < 1) {
+                alert('እባክዎ መጀመሪያ ቢያንስ 1 ቁጥር ይምረጡ (ወይም Quick Pick ይጫኑ)!');
+                return;
+            }
+
+            kenoIsDrawing = true;
+            clearKenoDrawVisuals();
+            syncKenoBoardUI();
+
+            const playBtn = document.getElementById('keno-play-btn');
+            playBtn.disabled = true;
+            playBtn.innerText = '🎱 ኳሶች እየወጡ ነው...';
+
+            try {
+                const res = await fetch('/api/keno/play', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ userId, amount: kenoStake, picks: Array.from(kenoPicks) })
+                });
+                const data = await res.json();
+                if (!res.ok || data.error) {
+                    alert(data.error || 'ስህተት አጋጥሟል!');
+                    kenoIsDrawing = false;
+                    playBtn.disabled = false;
+                    syncKenoBoardUI();
+                    return;
+                }
+
+                const ballsBar = document.getElementById('keno-balls-bar');
+                ballsBar.style.display = 'flex';
+                ballsBar.innerHTML = '';
+
+                for (let i = 0; i < data.drawn.length; i++) {
+                    const num = data.drawn[i];
+                    const isHit = kenoPicks.has(num);
+                    const cell = document.getElementById(`kcell-${num}`);
+                    if (cell) {
+                        cell.classList.add(isHit ? 'hit' : 'drawn');
+                    }
+                    const ball = document.createElement('div');
+                    ball.className = `keno-ball ${isHit ? 'hit-ball' : ''}`;
+                    ball.innerText = num;
+                    ballsBar.appendChild(ball);
+                    await new Promise(r => setTimeout(r, 75));
+                }
+
+                updateBalanceDisplay(data.balance);
+                syncKenoBoardUI(data.hitsCount);
+
+                const banner = document.getElementById('keno-result-banner');
+                if (data.payout > 0) {
+                    banner.className = 'mines-banner win';
+                    banner.innerText = `🎉 እንኳን ደስ አለዎት! ${data.hitsCount}/${data.picks.length} አገኙ (x${data.multiplier}) ➔ +${data.payout} ብር አሸነፉ!`;
+                } else {
+                    banner.className = 'mines-banner lose';
+                    banner.innerText = `${data.hitsCount}/${data.picks.length} ተገኝቷል — በዚህ ዙር አልተሳካም፣ እንደገና ይሞክሩ!`;
+                }
+                fetchState();
+            } catch (e) {
+                alert('የኢንተርኔት ግንኙነት ችግር አጋጥሟል!');
+            } finally {
+                kenoIsDrawing = false;
+                playBtn.disabled = false;
+                syncKenoBoardUI();
             }
         }
 
@@ -1868,7 +2219,6 @@
             const cfg = CHICKEN_MODES_UI[activeMode] || CHICKEN_MODES_UI.easy;
             const currStep = (isPlaying || isFinished) ? chickenState.step : 0;
 
-            // Top stats
             if (isPlaying) {
                 document.getElementById('chicken-curr-mult').innerText = `x${chickenState.multiplier.toFixed(2)}`;
                 document.getElementById('chicken-next-mult').innerText = `x${chickenState.nextMultiplier.toFixed(2)}`;
@@ -1883,7 +2233,6 @@
                 document.getElementById('chicken-curr-payout').innerText = '0 ብር';
             }
 
-            // Banner
             const banner = document.getElementById('chicken-banner');
             if (chickenState && chickenState.status === 'won') {
                 banner.className = 'mines-banner win';
@@ -1896,7 +2245,6 @@
                 banner.innerText = '';
             }
 
-            // Toggle controls
             document.getElementById('chicken-play-controls').style.display = isPlaying ? 'block' : 'none';
             document.getElementById('chicken-setup-controls').style.display = isPlaying ? 'none' : 'block';
 
@@ -1918,7 +2266,6 @@
                 document.getElementById('chicken-start-btn').innerText = `▶ ጨዋታ ጀምር (${chickenStake} ብር • ${modeLabel})`;
             }
 
-            // Build 10-Lane Road
             const track = document.getElementById('chicken-road-track');
             let html = `
                 <div class="road-start-zone">
@@ -1972,7 +2319,6 @@
 
             track.innerHTML = html;
 
-            // Auto-scroll road to keep the chicken centered
             const wrap = document.getElementById('chicken-road-wrap');
             if (wrap) {
                 const targetLane = isFinished && chickenState.crashLane ? chickenState.crashLane : currStep;
@@ -2862,6 +3208,7 @@
             if (needSync) setTimeout(fetchState, 400);
         }, 1000);
 
+        initKenoBoard();
         fetchState();
         if (new URLSearchParams(window.location.search).get('tab') === 'wallet') {
             switchTab('wallet', document.getElementById('nav-wallet'));
